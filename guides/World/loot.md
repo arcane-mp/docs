@@ -69,19 +69,18 @@ function showDailyReward(player, alreadyClaimed) {
 
 ## Switching off the game's own loot
 
-The game places its own chests, coin pouches, moonstone deposits and foragables everywhere, and each player's game spawns and empties them separately. To make your lootables the only loot, switch the game's families off with `World.suppressLoot`:
+The game places its own chests, coin pouches, Knut stacks, moonstone deposits, foragables and item pickups everywhere, and each player's game spawns and empties them separately. To make your lootables the only loot, refuse the game's own from a client script with the `worldLootRequest` event:
 
 ```js
-// server/main.js
-Events.on("resourceStart", (resourceName) => {
-  if (resourceName !== "my-gamemode") return;
-  World.suppressLoot({ chests: true, pouches: true, moonstones: true, foragables: true });
+// client/main.js
+Events.on("worldLootRequest", (loot) => {
+  return loot.kind !== "chest" && loot.kind !== "pouch" && loot.kind !== "coins";
 });
 ```
 
-Suppressed chests and coin pouches are hidden, prompt and all, and Overland's moonstone and foragable spawns are removed along with placed deposits and foragables. Room of Requirement storage and quest containers are never touched. Spawns are removed only from areas that load after the change, so call it when your resource starts. `false` switches a family back on, a family you leave out keeps its setting, and `World.lootSuppressed` reads the current settings.
+Each of the game's loot actors is put to `worldLootRequest` once as it loads or offers its prompt, and a handler returning `false` refuses it: it offers no prompt, the interact button does nothing on it, and a refused moonstone breaks without paying out. `loot.kind` is `"chest"`, `"pouch"`, `"coins"`, `"foragable"`, `"moonstone"` or `"item"`, and `loot.item`, `loot.count` and `loot.position` say what it grants and where it stands. The answer holds until `WorldLoot.refresh()`, which asks again for every loaded loot actor: call it when what your handler decides on has changed. Room of Requirement storage and quest containers are never asked about.
 
-For moonstones and foragables, `true` and `false` are the `"suppressed"` and `"native"` [loot policies](#the-games-own-deposits-and-foragables), so either one also stops the server's loot spots of that family.
+To take moonstone deposits and foragables off every client instead, use the server's loot policy below.
 
 ## The game's own deposits and foragables
 
@@ -90,7 +89,7 @@ Each player's game spawns its own moonstone deposits and foragables across Overl
 | Policy | Moonstone deposits or foragables |
 | --- | --- |
 | `"native"` (the default) | Each player's game spawns its own, as in the single-player game |
-| `"suppressed"` | Nobody spawns them, as with `World.suppressLoot` |
+| `"suppressed"` | Nobody spawns them |
 | `"server"` | The server runs the game's own spots as lootables every player shares |
 
 ```js
@@ -101,7 +100,7 @@ Events.on("resourceStart", (resourceName) => {
 });
 ```
 
-A family you leave out keeps its policy, and `World.lootPolicy` reads both. Any other value returns `false` and changes neither family. As with `suppressLoot`, the game's own spawns are removed only from areas that load after the change, so set the policy when your resource starts. Under `"server"`, `World.lootSuppressed` reads `true` for that family, since its native spawns are off. Leaving `"server"` removes every spot of that family, and returning to it places them again, stocked.
+A family you leave out keeps its policy, and `World.lootPolicy` reads both. Any other value returns `false` and changes neither family. The game's own spawns are removed only from areas that load after the change, so set the policy when your resource starts. Leaving `"server"` removes every spot of that family, and returning to it places them again, stocked.
 
 ### Loot spots
 
