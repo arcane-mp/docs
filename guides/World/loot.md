@@ -69,7 +69,7 @@ function showDailyReward(player, alreadyClaimed) {
 
 ## Refusing the game's own loot
 
-The game places its own chests, coin pouches, Knut stacks, moonstone deposits and foragables everywhere, and each player's game spawns and empties them separately. Each player's client decides which of them that player may take: it raises `worldLootRequest(loot)` for each one, and a handler returning `false` refuses it. To make your lootables the only loot, refuse everything:
+The game places its own chests, coin pouches, Knut stacks, moonstone deposits, foragables and item pickups everywhere, and each player's game spawns and empties them separately. Each player's client decides which of them that player may take: it raises `worldLootRequest(loot)` for each one, and a handler returning `false` refuses it. To make your lootables the only loot, refuse everything:
 
 ```js
 // client/main.js
@@ -78,7 +78,7 @@ Events.on("worldLootRequest", () => false);
 
 A refused chest, pouch or pickup stays where it is, but offers no prompt or outline, and pressing F at it does nothing. A refused moonstone deposit breaks without paying out. Your own lootables are never asked about, and neither are Room of Requirement storage and quest containers.
 
-`loot` says what is being asked about. `kind` is `"chest"`, `"pouch"`, `"coins"` (loose Knut stacks), `"foragable"`, `"moonstone"` or `"item"` (keys, notes, potions and other pickups); `item` and `count` are what a pickup grants, and `actor`, `class` and `position` say which one it is. A client asks about each one once, as it loads, and keeps the answer until `WorldLoot.refresh()` asks again, so call it when what your handler decides on changes:
+`loot` says what is being asked about. `kind` is `"chest"`, `"pouch"`, `"coins"` (loose Knut stacks), `"foragable"`, `"moonstone"` or `"item"` (keys, notes, potions and other pickups); `item` and `count` are what a pickup grants, and `actor`, `class` and `position` say which one it is. A client asks about each one once, as it loads or offers its prompt, and keeps the answer until `WorldLoot.refresh()` asks again, so call it when what your handler decides on changes:
 
 ```js
 // client/main.js
