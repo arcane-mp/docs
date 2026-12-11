@@ -1,6 +1,6 @@
 ---
 title: Appearance
-description: Save and restore how players look, open the character creator, change their clothes, house, size, disguise, animal form and what they hold, fly a winged form, and choose whether players collide.
+description: Save and restore how players look, open the character creator, change their clothes, house, size, disguise, animal form, what they hold and the cosmetics, shoulder animals and effects they show, fly a winged form, and choose whether players collide.
 sidebar:
   order: 330
 ---
@@ -283,7 +283,7 @@ Land a flier before turning them back, and when they die: call `setFlying(player
 
 ## Holding props
 
-`player.equipProp(path, options)` puts one of the game's meshes in a player's hand, and everyone sees it. `options.socket` picks the attachment point, `WandSocket` by default, and `options.offset` adjusts its position (in centimetres), rotation and scale. `player.getProp()` reads it, and `player.clearProp()` takes it away.
+`player.equipProp(path, options)` attaches one of the game's meshes to a player's body, and everyone sees it, players who arrive later included. `options.socket` picks the attachment point, `WandSocket` by default, and `options.offset` adjusts its position (in centimetres), rotation and scale. `player.getProp()` reads it, and `player.clearProp()` takes it away.
 
 ```js
 // server/main.js
@@ -295,6 +295,128 @@ function handApple(player) {
 ```
 
 A prop handed to a player before they have a body is dropped, so wait for `loadingFinished`.
+
+The default socket is the wand's, so a prop there shares the hand with the wand. Name another socket for anything that should stay put while the player casts or puts the wand away. A human body has the same hand sockets as a [character](/guides/npcs-and-creatures/beasts-and-characters/): `WandSocket`, `SKT_RightHandSocket`, `SKT_LeftHandSocket`, `prop_hand_r_SKT` and `prop_hand_l_SKT`.
+
+### Several props at once
+
+`options.key` names a prop's slot. Equipping under a key replaces only what that key held, so a player can carry up to six props: five keyed ones and the keyless one. Two keys may share a socket. `player.clearProp(key)` takes one away and leaves the others, and `player.getProps()` lists them all in the order they took their slots:
+
+```js
+// server/main.js
+function serveDrink(player, path, seconds) {
+  player.equipProp(path, { key: "drink", socket: "prop_hand_r_SKT" });
+  setTimeout(() => {
+    if (player.connected) player.clearProp("drink");
+  }, seconds * 1000);
+}
+
+Events.on("loadingFinished", (player) => {
+  player.equipProp("/Game/Environment/Hogwarts/Meshes/Props/SM_HW_Book.SM_HW_Book", { key: "book", socket: "SKT_LeftHandSocket" });
+});
+```
+
+`getProp` and `getProps` report what the player's own client applied, so they follow a moment after `equipProp`, and a client that has no body yet or already holds six props refuses the seventh. Read them back when you need to know a prop is really there.
+
+On the client, `LocalPlayer.setPropOffset(key, offset)` nudges a held prop against its socket, and the change reaches everyone with it. It is the quick way to find an offset by eye before writing it into the server's `equipProp` call.
+
+## Cosmetics
+
+A cosmetic is drawn on a player on top of what they wear, without touching their inventory, gear or stats. `player.setCosmetic(slot, cosmetic)` fills a named slot of your choosing, such as `"Ears"` or `"Badge"`, with either the look of a piece of the game's gear or up to four meshes:
+
+```js
+// server/main.js
+Events.on("loadingFinished", (player) => {
+  // The look of a gear item, by its GearID, whatever gear slot it comes from.
+  player.setCosmetic("Badge", { gear: "Neck_061_Common" });
+
+  // A mesh on the head bone, the default socket for a cosmetic mesh.
+  player.setCosmetic("Hat", {
+    meshes: [{ path: "/Game/RiggedObjects/Props/SortingHat/SK_SortingHat.SK_SortingHat" }],
+  });
+});
+```
+
+A mesh's `socket` defaults to `"head"`, the body's head bone, and its `offset` and `materials` work as they do for a [prop](#holding-props). The game fits and animates a gear look the way it does worn gear. A GearID it does not know shows nothing, and on a crowded body the last gear cosmetics may find no free place to show. `hides` lists other cosmetic slots that show nothing while this one is worn, `setCosmetic(slot, null)` empties a slot, and `player.getCosmetics()` reads them all back. A player holds at most eight cosmetic slots. The gear slots' own names (`Head`, `Face`, `Neck`, `Hand`, `Back`, `Outfit`) cannot be used.
+
+Cosmetics stay through respawns, travel and changes of look or gear, and show in the player's [avatar preview](/guides/user-interface/avatar-preview/) and the character creator. They are not drawn while a [disguise](#disguises) is worn.
+
+## Animals on the shoulder
+
+`player.setPerch(perch)` puts an animal on a player's shoulder, an inert copy of the game's own creature that rides along through walking, casting and flight. Any beast or wild animal works, and `Player.perches()` lists them with their natural height, reach and the size they get by default:
+
+```js
+// server/main.js
+function showFamiliar(player, species) {
+  player.setPerch({ species, shoulder: "right", pose: "sit" });
+}
+
+function putFamiliarAway(player) {
+  player.setPerch(null);
+}
+```
+
+`shoulder` is `"left"` (the default) or `"right"`, and `pose` is `"stand"` (the default), `"sit"`, `"lie"` or `"sleep"`. A species without the pose you ask for stands. `size` is against the animal's natural size; left out, the animal is scaled to fit a shoulder. `color` and `gender` pick its coat, rolled on the game's own weights when left out.
+
+`offset` moves and turns the animal from the default spot, for a size or a body that spot does not suit: `x`, `y` and `z` in centimetres (ahead, away from the neck, up), then `pitch`, `yaw` and `roll` in degrees. The offset is mirrored by the shoulder, so one offset reads the same on either side, which makes it easy to keep a tuned offset per species and apply it to everyone:
+
+```js
+// server/main.js
+const perchFit = { Owl: { pose: "sit", offset: { z: -4 } }, GreyCat: { pose: "lie" } }; // tuned in game
+
+function showFamiliar(player, species) {
+  player.setPerch({ species, ...(perchFit[species] ?? {}) });
+}
+```
+
+`player.getPerch()` reads the animal back, with the colour and gender it was given.
+
+## Faces, skin effects and wand glow
+
+Three more touches hold on a player for everyone until you clear them with `null`:
+
+- `player.setFacialEmotion(emotion)` holds one of the game's facial expressions, such as `"happy"`, `"angry"` or `"sleep"`. `Player.facialEmotions()` lists them. The body keeps moving and casting under it. Other players see it plainly, while the player's own face shows it only faintly.
+- `player.setSkinFx(name)` holds one of the game's skin effects, such as `"StoneSkin"`. A body shows one skin effect at a time, so the game's own effects can cover it for a while, and it comes back when they end.
+- `player.setWandGlow({ r, g, b })` tints the glow the wand shows when casting, each channel 0 to 1. Each spell keeps its own brightness, and bolts, trails and impacts keep their own colours.
+
+```js
+// server/main.js
+function petrify(player, seconds) {
+  player.setSkinFx("StoneSkin");
+  player.setFacialEmotion("fear");
+  setTimeout(() => {
+    if (!player.connected) return;
+    player.setSkinFx(null);
+    player.setFacialEmotion(null);
+  }, seconds * 1000);
+}
+```
+
+`getFacialEmotion()`, `getSkinFx()` and `getWandGlow()` read them back.
+
+## Finding a bone
+
+A player's client knows where every bone of a body is as it draws it. `LocalPlayer.getBonePosition(name)` returns the world position of a bone or socket on the player's own body, such as `"head"` or `"WandSocket"`, and `LocalPlayer.getBonePosition(name, networkId)` does the same for another player this client draws. It returns `null` for a body that is not spawned here or a name the skeleton does not have.
+
+It is how to place something against a body that is sitting, kneeling or riding, where the player's position alone does not tell you where the head is. Here a seated player's client reports where their head is, and the server puts a [world object](/guides/world/objects-and-effects/) on it:
+
+```js
+// client/main.js
+function reportHead() {
+  const head = LocalPlayer.getBonePosition("head");
+  if (head) Events.emitServer("my-ceremony:head", head);
+}
+```
+
+```js
+// server/main.js
+Events.onClient("my-ceremony:head", (player, head) => {
+  if (!isSeatedForCeremony(player) || !head) return;
+  placeHatAt(head.x, head.y, head.z + 12);
+});
+```
+
+The position comes from the player's own game, so check it on the server before you use it, for example that it lies close to where the player is meant to be.
 
 ## Hiding your own body
 
@@ -319,7 +441,7 @@ It only stops players walking into each other. NPCs, beasts, spells and the worl
 
 ## What a visit keeps
 
-House, size, disguise, animal form, props and whether a player collides last for the visit and are gone when the player reconnects, like the look itself. Save what should last and set it again on `loadingFinished`.
+House, size, disguise, animal form, props, cosmetics, a shoulder animal, a held expression, skin effect or wand glow, and whether a player collides last for the visit and are gone when the player reconnects, like the look itself. Save what should last and set it again on `loadingFinished`.
 
 ## Where to go next
 
