@@ -1,6 +1,6 @@
 ---
 title: Races
-description: Run the game's broom races on tracks of your own, for several players at once, with the server keeping the time.
+description: Run the game's broom races on tracks of your own, for several players at once, follow each racer's rings and finish from a client script, and have the server keep the time.
 sidebar:
   order: 810
 ---
@@ -18,17 +18,28 @@ To run one, a client:
 3. Keeps the race loaded along the whole track with `Races.fitBounds(raceId, points)`. The game unloads a race once the player leaves the area around its pad, and takes its rings with it.
 4. Starts it with `Races.start(raceId)`. The race puts the player on their broom itself, so they need to own one: [give them a broom](/guides/mounts-and-races/brooms-and-mounts/#what-players-own) first, and check with `Races.hasBroom()`.
 
-`Races.spawnBoosts(raceId, fractions)` adds turbo bubbles at points along the track, given as fractions from 0 at the start to 1 at the finish. `Races.getTrack(raceId)` reads a race's track, and `Races.active()` returns the race the player is in.
+`Races.spawnBoosts(raceId, fractions)` adds turbo bubbles at points along the track, given as fractions from 0 at the start to 1 at the finish. `Races.getTrack(raceId)` reads a race's track, `Races.gates()` lists where its rings stand, and `Races.active()` returns the race the player is in. `Races.onBroom()` tells you whether the player is mounted, or `null` when the game cannot tell.
 
-`Races.setLeash(raceId)` with no second argument also turns the leash off.
+`Races.info(raceId)` reads a loaded race: where it stands, how many points its track has and how many rings, whether the leash is on, its `raceType`, 0 for a time trial and 1 for a ring sequence, and `penaltySeconds`, what each missed ring adds to a time trial.
+
+## Following a race
+
+A client hears its own player's race as it runs:
+
+| Event | Arguments | When |
+| --- | --- | --- |
+| `raceGate` | `(raceId, gate, hit, timer)` | The player flew through a ring, with `hit` true, or past it. `gate` is the ring's index, from 0; the last is the finish |
+| `raceEnded` | `(raceId, finished, newBest, timer)` | A race the player started ended, once per run. `finished` is true once they got past the last ring, and false when the game or `Races.abandon` ended it. `newBest` is the game's own verdict on the time, in time trials only |
+
+`timer` is the race's clock as its display shows it: `time` in seconds, the `penalty` missed rings have added, their sum `total`, the one the game ranks, and `gate`, the ring the player is on. In a `raceGate` it is read once the game counted the ring, so a miss's penalty is in it. `time` and `penalty` belong to time trials, and `time` is 0 in a ring-sequence race. `Races.timer(raceId)` reads the same clock, of the active race without an id, and keeps it after the race ends until it starts again.
 
 ## Racing together
 
 Each racer runs their own copy of the race, so the server sends every racer the same track. Their rings then stand in the same places, and they see each other fly the course. Another racer cannot fly through your rings for you, but they can pick up your turbo bubbles. Players who are not racing see the racers, but none of the rings.
 
-The server keeps the time. A client's race clock stops when the game pauses, so it cannot be compared between players, and a time a client reports can be made up. Each client tells the server when its own countdown ends and when it finishes, and the server times the gap.
+The server keeps the time. A client's race clock stops when the game pauses, so it cannot be compared between players, and a time a client reports can be made up. Each client tells the server when its own race starts and when it finishes, and the server times the gap.
 
-`Races.watchEvents()` turns on the race's events, which arrive as `gameEvent` with the name of the game function that fired. The ones a race needs are `OnRaceCountdownComplete`, `OnRaceFinish` and `OnRaceAbandoned`. The same name can fire more than once, so take the first one.
+`Races.watchEvents()` turns on the game's own race calls, which arrive as `gameEvent` with the name of the game function that ran: `OnRaceStart`, `OnRaceFinish` and `OnRaceAbandoned`. The same name can fire more than once, so take the first one. The end of a run also comes as [`raceEnded`](#following-a-race), once.
 
 ```js
 // client/main.js
@@ -46,8 +57,11 @@ Events.on("race:begin", (race) => {
 });
 
 Events.on("gameEvent", (functionName) => {
-  if (functionName === "OnRaceCountdownComplete") Events.emitServer("race:started");
-  if (functionName === "OnRaceFinish") Events.emitServer("race:finished");
+  if (functionName === "OnRaceStart") Events.emitServer("race:started");
+});
+
+Events.on("raceEnded", (raceId, finished) => {
+  if (finished) Events.emitServer("race:finished");
 });
 ```
 
