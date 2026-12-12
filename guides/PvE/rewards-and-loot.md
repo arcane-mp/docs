@@ -43,7 +43,7 @@ An NPC's own policy wins. Then, for a camp's enemies, that camp's policy and the
 | `Camps.setRewardPolicy(policy, campId)` | One [camp](/guides/encounters/camps/#what-camps-pay)'s, or every camp's without `campId` |
 | `WorldEvents.setRewardPolicy(policy)` | Every [world event](/guides/encounters/world-events/#what-world-events-pay)'s |
 | `Arenas.setRewardPolicy(policy)` | Every [combat arena](/guides/pve/arenas/#what-arenas-pay)'s |
-| `NPC.setDefaultRewardPolicy(policy)` | Every NPC's |
+| `NPC.setDefaultRewardPolicy(policy)` | Every NPC's; `NPC.getDefaultRewardPolicy()` reads it back with the built-in values filled in |
 
 `setRewardPolicy` replaces a policy rather than merging into it: setting `{ experience: 5 }` on an NPC drops loot you set on it before. `null` clears one. A camp or arena policy is written into each of its NPCs, so setting it afterwards replaces one you set on its NPCs directly.
 

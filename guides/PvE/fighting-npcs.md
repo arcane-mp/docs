@@ -19,7 +19,9 @@ The server checks that relayed attacks come from the NPC's owner and caps how ma
 
 ## Choosing the owner
 
-The server picks an NPC's owner itself, as [Who runs the AI](/guides/npcs-and-creatures/npcs/#who-runs-the-ai) describes. `setOwner(playerId)` hands an NPC to one player's client instead, usually the player it fights, so its attacks land natively on their screen. The NPC stays with them while they stay in its virtual world within 400 m, then goes back to the server's choice; `null` or 0 gives it back at once. It returns `false` when the NPC is dead, or the player is not in its world within 300 m. `npc.ownerId` reads the owner.
+The server picks an NPC's owner itself, as [Who runs the AI](/guides/npcs-and-creatures/npcs/#who-runs-the-ai) describes. `NPC.setOwner(playerId)` has one player's client run an NPC's AI instead, usually the player it fights, so its attacks land natively on their screen. The NPC stays with them while they stay in its virtual world within 400 m, and is then released; `null` releases it at once, and 0 gives it back as well. It returns `false` when the NPC is dead, or the player is not in its world within 300 m. `npc.ownerId` reads the owner.
+
+The reference declares `setOwner` on the `NPC` class itself, as a static call that takes only the player, although what it describes is the owner of one NPC. Check that declaration in the reference for your version before you write the call.
 
 ## Damage and death
 
@@ -67,6 +69,10 @@ Events.on("npcSpellHit", (casterId, npcId, spell) => {
 ```
 
 Like the other events here, it is the caster's game's report, so check it before acting on it.
+
+### On the client
+
+A client script can watch fights as its own player's game sees them. After `CombatEvents.arm()`, `damageReceived` fires when an NPC or the local player takes damage, and `spellHit` when a spell hits an actor; a spell hit on the local player fires even without arming. Their `targetNpcId` and `victimNpcId` name a replicated NPC, and are 0 for anything else. `CombatEvents.isInstalled()` says whether the hook is in. [Events](/guides/core-concepts/events/#armed-combat-events) lists their arguments. They stay on that player's client, for a display of your own; the server hears of the fight through the events above.
 
 ## NPCs hurting players
 
@@ -123,7 +129,7 @@ Both sides of a fight between a player and a server NPC have multipliers, set on
 
 The final damage is the attacker's given multiplier times the victim's taken multiplier, on top of the game's own gear, potions and difficulty. `null` restores 1, and a negative value throws. `damageGivenMultiplier` and `damageTakenMultiplier` read them back.
 
-An NPC's multipliers carry over hand-offs and travel. A player's last until they reconnect. They do not touch fights between NPCs, falls, or enemies a player's own game spawns under the [`"native"` encounter policy](/guides/encounters/encounter-policy/).
+An NPC's multipliers carry over hand-offs and travel. A player's last until they reconnect. They do not touch fights between NPCs or falls.
 
 ```js
 // server/main.js
