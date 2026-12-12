@@ -40,7 +40,17 @@ Some servers require CurseForge mods. Your game installs the ones you are missin
 
 While you play on a server that requires mods, any mod you copied into the game's `Phoenix/Mods` folder by hand is moved to `Phoenix/ArcaneMP-ParkedMods` beside it. Nothing is deleted. A server that requires no mods leaves your mods where they are.
 
+A server can also send its own game content when you join. It loads without a restart and needs no install.
+
+Paks you put in the game's `Paks/~mods` or `LogicMods` folders do not load while you play ArcaneMP. Only the game's own paks, CurseForge mods and ArcaneMP's paks do.
+
 If a required mod cannot be installed, you are turned away before the world loads, with the cause on screen. [Rejected joins](/guides/hosting-a-server/configuration/#rejected-joins) lists each cause and what helps.
+
+## Settings in the game
+
+ArcaneMP's own settings are in the game's Settings, under the ArcaneMP category: voice chat, the microphone, crowds, logs and the version. In the pause menu, Server takes the place of Save/Load and Exit, with Favorite this server, Disconnect and Quit game.
+
+Keys a server adds are on the game's Controls page, where you rebind them like the game's own keys. Your choices are saved for each server. F9 opens the ArcaneMP menu only on servers that turn it on.
 
 ## Updates
 
