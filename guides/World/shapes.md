@@ -1,13 +1,13 @@
 ---
 title: Shapes
-description: Draw rings, spheres, boxes, cylinders, polygons and lines in the world from a client script, to show areas, mark spots and see what your code is doing.
+description: Draw rings, spheres, boxes, cylinders, polygons and lines in the world from a client script, to show areas, mark spots and see what your code is doing, and place invisible colliders from the server that stop players and spells or send bolts back.
 sidebar:
   order: 545
 ---
 
 `Shapes` draws simple shapes into the world on one player's screen: rings, spheres, boxes, cylinders, polygons and lines. Use them to show where an area's edges are, mark a spot, preview where something will go, or see a line trace while you work on it.
 
-A shape is drawn by the client script that creates it, and only that player sees it. To show one to several players, the server tells each of their clients what to draw. Shapes are part of the scene rather than an overlay, so walls and the ground hide them. They have no collision, and they are unlit, so they keep their colour at night.
+A shape is drawn by the client script that creates it, and only that player sees it. To show one to several players, the server tells each of their clients what to draw. Shapes are part of the scene rather than an overlay, so walls and the ground hide them. They have no collision, and they are unlit, so they keep their colour at night. For a shape that stops players and spells, the server places a [collider](#colliders).
 
 ## Drawing a shape
 
@@ -145,9 +145,84 @@ function debugTrace(start, end, options) {
 }
 ```
 
+## Colliders
+
+`Collider` is a server's invisible shell of a shape that stops characters, spells or both, on every player's game near it: a wall round an arena, a barrier across a bridge, a floor over a gap. It takes a shape the way a [zone](/guides/encounters/zones/) does, so its fields are the ones above for a sphere, box, cylinder or polygon. A polygon whose `minZ` equals its `maxZ` is a flat floor.
+
+```js
+// server/main.js
+const wall = Collider.create("arena:wall", {
+  type: "cylinder",
+  center: { x: 12000, y: -4500, z: 200 },
+  radius: 3000,
+  height: 1500,
+}, {
+  blocks: ["characters", "spells"],
+  deflect: "mirror",
+  color: { r: 0.3, g: 0.6, b: 1 },
+});
+```
+
+`Collider.create(key, shape, options)` creates a collider under a key, or replaces the one there, and returns it. A bad shape or option throws a `TypeError`, and the server holds at most 1024 colliders, beyond which it throws an `Error`.
+
+A collider is hollow. Anyone inside it when it appears stays inside, and a spell cast from inside meets its wall. A bolt that hits it ends there with its impact effect, or with `deflect` flies on off it. Movement is each player's game's own, so a modified client can ignore a collider.
+
+| Option | Meaning |
+| --- | --- |
+| `blocks` | What it stops: `"characters"`, players on foot or riding a broom or creature, NPCs and creatures, and `"spells"`, bolts, aimed or homing, whoever cast them. Both by default |
+| `only` | Stops only these players and their bolts, and lets every other player through. NPCs are still stopped |
+| `except` | Lets these players and their bolts through, and stops everyone else. It cannot be combined with `only` |
+| `deflect` | `"mirror"` sends bolts back. See [Sending bolts back](#sending-bolts-back). `null`, the default, ends them on it |
+| `color` | Tints its faces, each channel from 0 to 1, with an opacity of 0.25 unless you give one, to see where it is while you build. `null`, the default, leaves it invisible |
+| `virtualWorld`, `map` | The [virtual world](/guides/core-concepts/virtual-worlds/) and map it is in, as `player.location().areaId` names the map: world 0 of Overland by default |
+| `streamRange` | How close to the shape's centre a player must be to receive it, in centimetres, from 100 to 200000: 50000 (500 m) by default |
+
+Players it lets through walk through it, and their bolts fly through it.
+
+### Changing who passes
+
+`collider.setCollisionFor(player, enabled)` changes whether it stops one player and their bolts, on every player's game: `false` lets them through and `true` stops them. It returns `false` when the collider is gone, the player has left, or 64 players are already named, and a player's setting ends when they leave. `collider.hasCollisionFor(player)` tells whether it stops them.
+
+```js
+// server/main.js
+function letIntoArena(player) {
+  Collider.get("arena:wall")?.setCollisionFor(player, false);
+}
+```
+
+`collider.key`, `collider.type`, `collider.deflect`, `collider.getShape()` and `collider.getBlocks()` read it back, and `collider.valid` tells whether it still exists. `Collider.get(key)` finds one, `Collider.getAll()` lists them oldest first, and `collider.destroy()` or `Collider.destroy(key)` removes one. A resource's colliders are destroyed when it stops.
+
+### Sending bolts back
+
+With `deflect: "mirror"`, a wand bolt that meets the collider flies on off its surface, at the angle it came in. It is still its caster's bolt, so it can hit anyone it meets except its caster. `deflect` needs `blocks` to include `"spells"`. What Protego could never deflect, such as Incendio, and thrown objects, such as Oppugno, still end on it.
+
+### When a spell hits it
+
+`colliderSpellHit(collider, player, hit)` fires on the server when a player's bolt meets a collider that stops it:
+
+| Field | Meaning |
+| --- | --- |
+| `spell` | The spell, as [`pvpHit`](/guides/pvp/hits-and-defeat/#how-a-hit-lands) names it: its record path, a server-defined spell's id or a mod's own record path. Empty when the client could not tell |
+| `position` | Where the bolt touched the collider, in world centimetres |
+| `normal` | The surface's direction at that point |
+| `deflected` | Whether the collider sent the bolt on instead of ending it |
+
+```js
+// server/main.js
+let sparks = 0;
+
+Events.on("colliderSpellHit", (collider, player, hit) => {
+  if (collider.key !== "arena:wall") return;
+  Fx.create(`arena:spark:${++sparks % 16}`, sparkPath, { ...hit.position, ttl: 2 });
+});
+```
+
+The caster's game reports it and it is rate-limited, so treat it like anything else a client reports. Bolts of players it lets through, spells that fire no bolt, NPCs' casts, and thrown objects ending on a collider that does not deflect raise nothing.
+
 ## Where to go next
 
 - [Zones](/guides/encounters/zones/) for areas the server watches for players coming and going.
+- [Hits and defeat](/guides/pvp/hits-and-defeat/) for the spells that land on players.
 - [Line traces](/guides/world/line-traces/) for finding what a line through the world hits.
 - [Objects and effects](/guides/world/objects-and-effects/) for props and effects every nearby player sees.
 - [Map markers](/guides/user-interface/map-markers/) for marking places on the map instead.
