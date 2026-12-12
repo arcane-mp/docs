@@ -1,6 +1,6 @@
 ---
 title: Inventory
-description: Give, take and move items in a server-owned inventory, change several things at once safely, change how many of an item one stack holds, find a mount's holders, save inventories between visits, adopt items the game hands out, use tools from a script, and decide how much gear a player holds and what its stats are worth.
+description: Give, take and move items in a server-owned inventory, change several things at once safely, change how many of an item one stack holds, find a mount's holders, save inventories between visits, adopt items the game hands out, use tools from a script, decide how much gear a player holds and what its stats are worth, list and identify gear from a client script, and keep large grants quiet.
 sidebar:
   order: 320
 ---
@@ -255,6 +255,38 @@ The rules change only what the gear adds. Each row's `stats` and the item toolti
 const robe = LocalPlayer.equippedGear()?.Back;
 const roll = robe ? LocalPlayer.gearStats(robe.itemId, robe.variation) : null;
 if (roll) console.log(`Robe level ${roll.level}: offense ${roll.offense}, defense ${roll.defense}`);
+```
+
+`LocalPlayer.gameplayStat(name, field)` reads one of the character's gameplay stats as the game holds it now, such as `"OffenseStat"`, `"DefenseStat"`, `"CooldownStat"`, `"StatDamageMultiplier"` or `"StatDamageReduction"`. `field` is `"Current"`, the default, `"Base"`, `"Min"` or `"Max"`. It returns `null` without a character or for a name the game does not have.
+
+### Gear on the client
+
+A client script can work with the local player's gear itself, for a gear screen of its own, through the game's own gear manager:
+
+- `LocalPlayer.gearSlots()` lists the gear slots: `Head`, `Face`, `Neck`, `Hand`, `Back` and `Outfit`. Boots and trousers are part of `Outfit`, not slots of their own.
+- `LocalPlayer.availableGear(slot)` lists the gear the player owns for one slot, matched case-insensitively, each piece with its `itemId`, `variation`, `slot` and whether it is `equipped`: the list a gear screen shows for that part of the body. It includes gear that mods add, and returns `null` for an unknown slot. `LocalPlayer.equippedGear()` reads what is worn in every slot.
+- `LocalPlayer.unidentifiedGearCount()` counts the pieces the player has not identified, so an identify button can show only when there is something to identify. `LocalPlayer.identifyGear()` identifies all of them and returns how many it did.
+- `LocalPlayer.setGearStat(gearId, variation, statName, value)` writes one stat of a piece the player owns through the game's gear manager, and returns the game's verdict. `"IsIdentified"` identifies that one piece, and the name of any whole-number column of the game's `GearItemsDynamic` table sets that column.
+
+Until the gear manager is up, `gearSlots()` is empty, `availableGear` and `equippedGear` return `null`, and `unidentifiedGearCount` and `identifyGear` return -1.
+
+```js
+// client/main.js
+Key.bind("i", () => {
+  if (LocalPlayer.unidentifiedGearCount() > 0) Game.notify(`Identified ${LocalPlayer.identifyGear()} pieces of gear.`);
+});
+```
+
+Gear the server grants arrives unidentified unless `give` passes `identified: true`. Identifying it and every `setGearStat` write reach the server as inventory changes, like the gear changes the player makes in game, so the server keeps whatever roll the client wrote. Treat a roll as the player's claim, as with every client report.
+
+## Quiet grants
+
+On the client, `LocalPlayer.muteNotifications(ms)` silences the HUD's notification banners, for pickups, unlocks, experience, missions and tutorials, for a while, then gives the player's own settings back. `ms` is 3000 by default and at most 20000, and it returns the time it applied. Logging in already does this, so use it around a large grant later in the visit:
+
+```js
+// client/main.js
+// The server emits "shop:restock" just before it gives the player a crate of items.
+Events.on("shop:restock", () => LocalPlayer.muteNotifications(5000));
 ```
 
 ## Where to go next
