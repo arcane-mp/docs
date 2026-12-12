@@ -62,7 +62,7 @@ Faces draw on both sides, so a player inside a filled sphere or cylinder sees it
 
 `radius`, `size` and `height` must be more than 0.
 
-A colour, a `ShapeColor`, is `{ r, g, b, a }`. Its channels are linear, from 0 to 1, and values above 1, up to 10, glow. `a` is its opacity, from 0 to 1 and 1 by default: below 1 the shape is see-through.
+A colour, a `ShapeColor`, is `{ r, g, b, a }`. Its channels are linear, from 0 to 1, and values above 1, up to 10, glow. `a` is its opacity, from 0 to 1 and 1 by default: below 1 the shape is see-through. `color` and `fill` also take a `"#RRGGBB"` string.
 
 ## Changing and removing shapes
 
