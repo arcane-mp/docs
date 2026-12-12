@@ -1,6 +1,6 @@
 ---
 title: Hits and defeat
-description: How a spell hit between players lands, what the server checks, how much it costs, how to change hits with a policy, what losing a fight does, and how spell cooldowns work in a fight and read on the client.
+description: How a spell hit between players lands, what the server checks, how much it costs, how to change hits with a policy, what losing a fight does, an opponent's health bar and how staggers chain on a player's screen, and how spell cooldowns work in a fight, are set from the server and read on the client.
 sidebar:
   order: 475
 ---
@@ -67,17 +67,17 @@ A policy that throws drops the hit. There is one policy for the whole server and
 A hit that would take a player's health to 0 defeats them, the way the relation's `defeat` says:
 
 - `"death"`: the game's own death. `playerDied` fires, and the player respawns as after any [death](/guides/players/join-and-spawn/#deaths-and-respawns). Once they are back up, they have spawn protection for `spawnProtectionSeconds`.
-- `"kneel"`: the player drops to their knees for `kneelSeconds`, held at `kneelHp`, ignoring hits, and then gets up by themselves. `playerDowned` fires as they kneel and `playerDownedEnd` as they stand. Under a kneel relation, even the Killing Curse kneels.
+- `"kneel"`: the player drops to their knees for `kneelSeconds`, held at `kneelHp`, ignoring hits, and then gets up by themselves. `playerDowned` fires as they kneel and `playerDownedEnded` as they stand. Under a kneel relation, even the Killing Curse kneels.
 
 `pvpDefeat` fires with the victim, the player who defeated them and `"death"` or `"kneel"`. It credits a player whose hit the server accepted in the last few seconds, so a defeat nobody caused raises nothing. A policy's `minHp` under a death relation keeps the victim alive without a defeat.
 
-On the client, `localDowned` fires as the local player kneels and `localDownedEnd` as they get up.
+On the client, `localDowned` fires as the local player kneels and `localDownedEnded` as they get up.
 
 ### How long a kneel lasts
 
 The `kneelSeconds` rule sets how long a kneel lasts, 4 seconds by default. `0` keeps the loser kneeling until a script calls `player.endKneel()`, which stands a kneeling player up at once, for example when a medic reaches them. `endKneel` returns `false` for a player who is not kneeling.
 
-Either way, the player stands up at full health. To give them less, set it in `playerDownedEnd`:
+Either way, the player stands up at full health. To give them less, set it in `playerDownedEnded`:
 
 ```js
 // server/main.js
@@ -91,7 +91,7 @@ Events.on("chatCommand", (player, message, command, args) => {
 });
 
 // Back up from a kneel or a respawn with a quarter of their health, not all of it.
-Events.on("playerDownedEnd", (player) => player.setHealth(Math.round(player.maxHealth / 4)));
+Events.on("playerDownedEnded", (player) => player.setHealth(Math.round(player.maxHealth / 4)));
 ```
 
 For about 0.6 seconds after a player stands up, the game refuses a new kneel, so a hit in that time that should kneel them is lost.
@@ -100,13 +100,50 @@ For about 0.6 seconds after a player stands up, the game refuses a new kneel, so
 
 Players get their health back by themselves, and every PvP hit pauses that for 10 seconds. `player.setHealthRecovery(false)` stops it until you set it back to `true`. Their game keeps it off through respawns and trips to other maps.
 
-A trip to another map, such as through a dungeon door, gives the player a fresh body at full health. `player.setKeepHealthOnTravel(true)` carries their health over instead, and `player.getKeepHealthOnTravel()` reads it back. A respawn after a death still starts at full health, so set it in `playerDownedEnd` as above. Together they keep a player's health in your hands, as a roleplay server may want:
+A trip to another map, such as through a dungeon door, gives the player a fresh body at full health. `player.setKeepHealthOnTravel(true)` carries their health over instead, and `player.getKeepHealthOnTravel()` reads it back. A respawn after a death still starts at full health, so set it in `playerDownedEnded` as above. Together they keep a player's health in your hands, as a roleplay server may want:
 
 ```js
 // server/main.js
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   player.setHealthRecovery(false);
   player.setKeepHealthOnTravel(true);
+});
+```
+
+## On the fighters' screens
+
+Two client calls change how a fight looks and feels on a player's own screen. Both run in that player's game.
+
+### An opponent's health bar
+
+`Pvp.showMeter(playerId)` points the game's boss and duel health meter at another player and writes their character's name into it, or their nickname when they have none. Its bar and level follow that player's real health. `"auto"` follows whoever the local player's hits land on, for team fights and free-for-alls, and `null`, or nothing, hides the meter.
+
+### Hit reactions
+
+A spell from another player makes its victim stagger. Under a stream of fast hits, such as a spammed basic cast, those staggers can chain into a lock the victim cannot answer. `Pvp.setReactPolicy(policy)` on the victim's client breaks the chain: after `maxChain` staggers inside `window` seconds, or one unbroken stagger longer than `window`, hits from other players stop making the local player stagger until `suppressFor` seconds after the current stagger ends. Damage, hits from NPCs, death and crowd control, such as Glacius, Petrificus, Levioso, Arresto Momentum and Transformation, are never affected. By default it allows 2 staggers in 1.5 seconds, then 1 second without any.
+
+| Field | Meaning |
+| --- | --- |
+| `enabled` | Whether the policy applies |
+| `maxChain` | How many staggers it allows inside `window` |
+| `window` | The time, in seconds, the staggers are counted over |
+| `suppressFor` | How long, in seconds after the current stagger ends, further hits make no stagger |
+| `holdFreeze` | While the local player is frozen by Glacius, only crowd control, fire and forceful hits break the ice; other hits, from players and NPCs alike, deal their damage with no reaction. Off by default, which is the game's own rule |
+
+Fields you leave out keep their value, and a bare `true` or `false` sets `enabled` alone. `Pvp.restoreReactions()` ends a window without staggers at once and turns the local player's reactions back on, leaving the policy as it is. Call it wherever a duel or a mode ends, so reactions are never left off.
+
+`Pvp.reactState()` reads the policy's live state: its settings, the `chain` of staggers so far, whether a window without staggers is running (`suppressed`, with `suppressedFor`), and counts of the other players' hits seen (`impacts`) and of those whose stagger was dropped (`cancels`). An empty `component` means the player's body has nothing for the policy to act on, so it does nothing. `Pvp.reactStatus()` gives the same as text.
+
+```js
+// client/main.js
+Events.on("duel:start", () => {
+  Pvp.showMeter("auto");
+  Pvp.setReactPolicy({ enabled: true, maxChain: 3, window: 2, suppressFor: 1 });
+});
+
+Events.on("duel:end", () => {
+  Pvp.showMeter(null);
+  Pvp.restoreReactions();
 });
 ```
 
@@ -138,6 +175,20 @@ Pvp.configure({ cooldowns: "fast" });
 ```
 
 Each player's own game runs their cooldowns, so a changed game can ignore them. What the server limits is hits: 12 a second from any one attacker.
+
+### Setting a cooldown from the server
+
+`player.setSpellCooldown(spell, seconds)` puts one of a player's spells on cooldown for that many seconds of real time, from now, on their own client: the spell bar shows it, and the game refuses the cast until it runs out. Name the spell as `Spells.loadout()` does, or a [defined spell](/guides/players/custom-spells/) by its id. The cooldown drains at the same rate in a fight and out of one, and replaces any cooldown already running. `seconds` runs from 0 to 3,600, and 0 ends a cooldown. A spell name that is empty or over 64 characters throws, and so do seconds out of range.
+
+```js
+// server/main.js
+// Hex can only be cast once a minute, in a fight or not.
+Events.on("playerSpellCast", (player, spell) => {
+  if (spell === "Hex") player.setSpellCooldown("Hex", 60);
+});
+```
+
+The cooldown runs in the player's own game, so a changed game can ignore it, like any other.
 
 ### Reading cooldowns on the client
 
