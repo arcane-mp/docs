@@ -62,6 +62,10 @@ A resource is packaged into an encrypted container and delivered to each connect
 
 If a resource declares no `files`, the packager falls back to scanning the directories holding your client scripts and warns in the server log. That fallback cannot tell a server bundle from a client one, so declare `files` on anything that ships assets.
 
+### Unreal content
+
+A resource can bring its own Unreal content. Put cooked `.pak` files in the resource's `paks` folder and they reach each player when they join, with no game restart and no CurseForge install. A pak stays mounted until the player's game exits, so it is still mounted when they leave your server.
+
 ### Load order
 
 Resources are started in dependency order: the server topologically sorts them over `resourceDependencies`, so a library always starts before the resources that consume it. A missing required dependency is reported, a dependency cycle aborts the start, and a dependency marked `"optional": true` is skipped with a warning when it is absent.
@@ -94,7 +98,7 @@ Events.on("resourceStart", (resourceName) => {
   World.setWeather("Snow_01");
 });
 
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   console.log(`${player.nickname} connected (ping ${player.ping}ms)`);
   player.sendChat(`Welcome to the castle, ${player.nickname}!`);
 });
