@@ -132,7 +132,7 @@ function stun(player) {
 
 A seated body overlaps its seat, and the other ways of placing a player resolve that overlap: `LocalPlayer.setPosition` and `player.teleport` push them clear of it. `LocalPlayer.anchor(at)` puts the local player exactly on a point and holds them there, with no gravity and nothing pushing them out, while their collision stays on.
 
-`at` is the sit point at floor level, as `x`, `y` and `z`. The height of the body is added for you, so a resized character sits right. `yaw` is the way to face, by default the way they face now, and `camera: true` turns the camera with them. Calling `anchor` again seats them somewhere else. It returns `false` with no character, or while the player is dead, kneeling, riding, held by the server or mid-teleport.
+`at` is the sit point at floor level, as `x`, `y` and `z`. The height of the body is added for you, so a resized character sits right. `yaw` is the way to face, by default the way they face now, and `camera: true` turns the camera with them. `seated: true` also refuses the player's spells and Protego until the seat ends, as a sitting body casts nothing. Calling `anchor` again seats them somewhere else. It returns `false` with no character, or while the player is dead, kneeling, riding, held by the server or mid-teleport.
 
 On the game's own benches and chairs, the sit point is in front of the seat and the player faces away from it, because the seated clips carry the body back onto the seat. Anchoring at the middle of the seat puts their legs inside the furniture. The station copies of those meshes, under `/Game/Gameplay/Stations/`, mark the point with an `AnimStart` socket.
 
@@ -145,7 +145,7 @@ let seat = null;
 
 // The server sends a bench's sit point and facing, and a spot clear of the table to stand up at.
 Events.on("tavern:sit", (bench) => {
-  if (!LocalPlayer.anchor({ x: bench.x, y: bench.y, z: bench.z, yaw: bench.yaw, camera: true })) return;
+  if (!LocalPlayer.anchor({ x: bench.x, y: bench.y, z: bench.z, yaw: bench.yaw, camera: true, seated: true })) return;
   LocalPlayer.playClip(BENCH_CLIP, { loop: false, hold: true });
   seat = bench;
 });
@@ -164,7 +164,7 @@ Events.on("anchorReleased", () => {
 
 `LocalPlayer.releaseAnchor(exit)` stands the player up at `exit`, a floor-level point with an optional `yaw`, placed clear of anything in the way, so a player seated under a table comes out beside it. Without an `exit` they stand up where they are, and the game pushes them out of whatever they overlap, in whatever direction it picks. It returns `false` when the player was not seated.
 
-`LocalPlayer.getAnchor()` returns the point and `yaw` the player is seated at, or `null`. `LocalPlayer.setRotation(yaw, { camera })` turns the player's body, and walking turns it again as usual; while they are seated it turns the seat. It returns `false` with no character or while they ride something.
+`LocalPlayer.getAnchor()` returns the point and `yaw` the player is seated at, or `null`. `LocalPlayer.setRotation(yaw, { camera })` turns the player's body, and walking turns it again as usual; while they are seated it turns the seat. It returns `false` with no character or while they ride something. `LocalPlayer.getRotation()` reads the body's rotation, as `pitch`, `yaw` and `roll` in degrees, or `null` before the character has spawned.
 
 ### When a seat ends
 
