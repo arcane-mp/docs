@@ -69,7 +69,7 @@ Gates.set("BP_HW_ClocktowerPortcullis2", { locked: true, open: null });
 | `locked` | Held locked and closed. A kind without a lock is held closed instead. | Held unlocked | Left to each player's save and gate policy |
 | `open` | Held open | Held closed. A crawl grate or an Arithmancy door cannot close. | Left to each player's game |
 
-As with `Doors.set`, a field you leave out keeps whatever the server already holds for it at runtime, but the current type declarations ask for both fields, so pass `null` for the one you mean to leave to the game.
+As with `Doors.set`, a field you leave out keeps whatever the server already holds for it, and `null` releases it to the game.
 
 Each player's game applies the held state when it arrives and again whenever a matching gate streams in, whatever that player's save or gate policy says.
 
@@ -133,7 +133,7 @@ Gates.setPolicy({
 | `lockGates` | Gates to close and lock. This beats any unlock or open in the policy. A kind without a lock is closed instead, until the player opens it their own way. |
 | `freezeSchedule` | Take every portcullis off the clock |
 
-Each call replaces the policy before it and returns how many loaded gates it checked. `Gates.policy()` returns the policy last set, with `true` spelled out as all four kinds and every list present. `Gates.held()` lists the gate states the server holds, as this client received them.
+Each call replaces the policy before it and returns how many loaded gates it checked. `Gates.policy()` returns the policy last set, with `true` spelled out as all five kinds and every list present. `Gates.held()` lists the gate states the server holds, as this client received them.
 
 Each field the server holds overrides the policy for that gate. A lock still beats an open, so a gate the policy locks stays shut while the server only holds it open. Hold it `{ locked: false, open: true }` to open it for everyone.
 
