@@ -1,6 +1,6 @@
 ---
 title: Beasts and characters
-description: Spawn tame beasts players can pet, feed and catch, decide who may care for them, and place townspeople, ghosts, house-elves and other characters with nameplates, looks, clips, wands and props.
+description: Spawn tame or wild beasts players can pet, feed, catch and ride, decide who may care for them, seat riders and passengers, wound, revive and animate beasts, play the attacks of a player's creature form, and place townspeople, ghosts, house-elves and other characters with nameplates, looks, clips, wands and props.
 sidebar:
   order: 420
 ---
@@ -29,6 +29,8 @@ The species are the game's 13 creatures you can nurture and their young, such as
 | `preferredOwnerId` | The player whose client should run its AI |
 
 Like an NPC, a beast's AI runs on one nearby player's client, named by `beast.ownerId`. Every other player sees what that AI has it do, sitting, lying down and sleeping included. A beast starts in [virtual world](/guides/core-concepts/virtual-worlds/#placing-entities) 0, or, with `preferredOwnerId`, in that player's world and map. [Moving NPCs and creatures](/guides/npcs-and-creatures/movement/#beasts) covers walking a beast, having it follow someone and what it does when idle.
+
+A beast starts tame: it ignores players. `beast.wild = true` makes it behave as the game's own wild creatures do: it notices players and flees them. Commands, pauses and riders still drive it either way.
 
 ### Care and happiness
 
@@ -60,6 +62,80 @@ Players can catch a beast with the game's Nab-Sack once a script makes it catcha
 ### Beasts in a vivarium
 
 The beasts that live in a Room of Requirement's vivariums are beasts like any other, with five more properties: `vivarium` and `room` say where one lives, and `byproduct`, `pregnancy` and `needs` follow the game's own cycle of care, harvest and breeding. Petting and feeding one also meets its `needs`. Each reads `null` for a beast in the world. [Vivariums](/guides/room-of-requirement/vivariums/) covers them.
+
+### Riding
+
+The game can seat a rider on a full-grown Hippogriff, Thestral or Graphorn that does not live in a vivarium. `beast.mountable` says whether it can for a beast, and `Beast.catalog()` marks those species `mountable`.
+
+`beast.mount(player)` puts a player on the beast through the game's own mount: they take it over and ride it with the game's controls, flight included, and every other player sees them ride. Their client runs the beast for the whole ride, and a running command ends as `"stopped"`. `mount` returns `false` when the ride cannot start: the beast is not mountable, not alive, already ridden or being caught, or the player is down, already riding, in an animal form, in another virtual world or more than 30 m away. It throws on a bad argument.
+
+`beastMounted` fires with the beast, the player and their seat once their game has seated them, and `beast.rider` reads them from then on. `beastMountFailed` fires with a reason instead when the mount never seats them: their game refused it, their copy of the beast never appeared (`"timed out"`), or `beast.dismount()` withdrew it (`"cancelled"`). The beast is free again then.
+
+`beast.setPassenger(player)` seats a second player behind the rider, on every client. They ride along in the rider's seat pose and cannot walk. They leave with the rider, when they die or disconnect, or when a script passes `null`, so bind a key of your own for getting off. A passenger put down in flight falls. `setPassenger` returns `false` when nobody rides the beast, the seat is taken, or the player is the rider, down, already riding, in an animal form, in another world or more than 30 m away, and for `null` when there was no passenger. `beast.passenger` reads them.
+
+`beastDismounted` fires with the beast, the player, the seat and why they got off:
+
+| Reason | Meaning |
+| --- | --- |
+| `"dismounted"` | The rider got off with the game's own dismount |
+| `"script"` | `beast.dismount()` or `setPassenger(null)` |
+| `"died"` | The player or the beast died |
+| `"left"` | The player disconnected or changed world |
+| `"gone"` | The beast was destroyed |
+| `"riderLeft"` | A passenger whose rider got off |
+
+A passenger is taken off before their rider. `beast.dismount()` orders the rider off through the game's own dismount, and `beastDismounted` follows once they stand; it returns `false` when nobody rides the beast or was ordered on. `player.beastSeat()` returns the beast a player rides or sits on and their seat, `"rider"` or `"passenger"`, or `null`.
+
+```js
+// server/main.js
+// /ride mounts a nearby hippogriff, or takes the seat behind its rider.
+const hippogriff = Beast.create("Hippogriff", { x, y, z, name: "Buckbeak" });
+
+Events.on("chatCommand", (player, message, command) => {
+  if (command !== "ride") return;
+  const seated = hippogriff.rider ? hippogriff.setPassenger(player) : hippogriff.mount(player);
+  if (!seated) player.sendChat("You cannot get on right now.");
+});
+
+Events.on("chatCommand", (player, message, command) => {
+  if (command !== "getoff") return;
+  const seat = player.beastSeat();
+  if (seat?.seat === "passenger") seat.beast.setPassenger(null);
+});
+
+Events.on("beastDismounted", (beast, player, seat, reason) => {
+  if (reason === "died") player.sendChat(`The ride on ${beast.name || beast.species} ended badly.`);
+});
+```
+
+Mounting the creatures in a player's own inventory is the client's business; see [Brooms and mounts](/guides/mounts-and-races/brooms-and-mounts/#creatures).
+
+### Wounding and reviving
+
+`beast.kill()` runs the game's death on every client's copy of a beast and leaves the body lying there until `beast.revive()` or `destroy()`. `beast.kill({ wounded: true })` drops it into the game's near-death kneel instead, as the game's own magical beasts do. Its rider is put down first and a running command ends as `"stopped"`. While it is down it takes no command, rider, care or catch. `beast.revive()` stands every copy up and runs its AI again. Both return `false` for a beast that no longer exists.
+
+`beast.life` reads `"alive"`, `"wounded"` or `"dead"`, and `beastLifeChanged` fires with the beast, its new life and the one before.
+
+```js
+// server/main.js
+// A wounded unicorn that stands up once someone tends to it with /heal.
+const unicorn = Beast.create("Unicorn", { x, y, z });
+unicorn.kill({ wounded: true });
+
+Events.on("chatCommand", (player, message, command) => {
+  if (command === "heal" && unicorn.life === "wounded") unicorn.revive();
+});
+
+Events.on("beastLifeChanged", (beast, life, previous) => {
+  if (beast.id === unicorn.id && previous === "wounded" && life === "alive") unicorn.addHappiness(20);
+});
+```
+
+### Reactions and abilities
+
+`beast.react(name)` plays one of the game's own creature reactions on every client's copy: `"upset"`, `"intimidate"`, `"alert"`, `"groom"`, `"forage"`, `"knockdown"` or `"levitate"`, which `Beast.reactions()` lists. Its AI steps aside for the reaction and carries on after. An unknown name throws a `RangeError`.
+
+`beast.playAbility(classPath, channel, seconds)` plays any Able ability on it the same way, named by its class path, such as `"/Game/Pawn/NPC/Creature/Abilities/ABL_Creature_Upset.ABL_Creature_Upset_C"`. The channel is `"FullBody"` by default. One that loops holds its channel until `seconds` have passed, 0 to 600, or until `beast.cancelAbility(channel)`; 0, the default, lets it run. `cancelAbility` ends what `react` or `playAbility` started on that channel, and its AI takes the body back. All three return `false` when the beast is gone, down or ridden, and `playAbility` throws for a path that is not an ability's class path.
 
 ## Characters
 
@@ -159,6 +235,50 @@ Every player's game plays the clip on the server's clock, so all of them show th
 `setWand(true, style)` takes the row of one of the game's wand styles, as a look's `wandStyle` names one, such as `T003_M01_H007_M02`. Without a style the character holds the plain base wand. The server checks only that a style is shaped like a row, letters, digits and underscores, not that the game has it.
 
 `equipProp` works like [`player.equipProp`](/guides/players/appearance/#holding-props): `options.socket` picks where the mesh attaches and `options.offset` moves, turns and scales it. The default socket is `WandSocket`, where the wand goes, so take the wand away or name another socket. A socket the body lacks leaves the prop at the body's origin. `equipProp` throws for a path that is not an asset path.
+
+## Animal attacks
+
+A player can wear one of the game's enemy creatures as an [animal form](/guides/players/appearance/#animal-forms): a troll, a wolf, a spider, an Inferius or a Dugbog. `player.playAnimalAttack(attack)` plays one of that creature's own attacks on the player's body, on every client drawing them and their own: a troll's club swing, overhead smash, rage slam and rock throw, a wolf's bites, a spider's bite and spit. `Player.animalForms()` lists each form's attacks in `attacks`, such as `"swing"` and `"throw"` for a troll; anything but an enemy has none.
+
+An attack is only what it looks like. The game's animation, props, such as the rock in a troll's hand, and effects play, but nothing is hit and nothing is thrown, so your script decides what lands. The body faces where the player faces and attacks the ground in front of it.
+
+`playAnimalAttack` returns the attack's id, and throws a `RangeError` when the player wears no form, or one without that attack. A new attack interrupts the one under way, and a new form, death or a disconnect ends it. `player.stopAnimalAttack()` ends it on every client, the body going back to walking, and returns `false` when no attack was under way. `player.getAnimalAttack()` returns the attack under way, as `{ id, attack, phase }`, or `null`; `phase` is the last its player's game reported, `null` before the first.
+
+`playerAnimalAttack` fires with the player, the attack's id, the attack and each phase it reaches, once per phase:
+
+| Phase | Meaning |
+| --- | --- |
+| `"started"` | The attack began on the player's own game |
+| `"hit"` | Its strike window opened |
+| `"released"` | Its projectile would have left the body |
+| `"ended"` | It played to the end |
+| `"interrupted"` | It was cut off: by a new attack, `stopAnimalAttack`, a new form, death, a disconnect or the player's copy of the body going away, or because the player's game never reported its end |
+| `"failed"` | The player's game could not play it |
+
+Nothing follows `"ended"`, `"interrupted"` or `"failed"`. The player's game cannot refuse an attack, but a changed one can lie about how it went.
+
+```js
+// server/main.js
+// A player in a troll's form swings its club, and the players near them feel it as the blow lands.
+Events.on("chatCommand", (player, message, command) => {
+  if (command !== "swing") return;
+  const form = player.getAnimalForm();
+  if (form && Player.animalForms().find((info) => info.id === form.species)?.attacks.includes("swing")) {
+    player.playAnimalAttack("swing");
+  }
+});
+
+Events.on("playerAnimalAttack", (player, id, attack, phase) => {
+  if (attack !== "swing" || phase !== "hit") return;
+  const at = player.position;
+  for (const other of PlayerManager.getAll()) {
+    const p = other.position;
+    if (other.id === player.id || Math.hypot(p.x - at.x, p.y - at.y, p.z - at.z) > 400) continue;
+    const vitals = Pvp.getVitals(other.id);
+    if (vitals) other.setHealth(Math.max(1, vitals.hp - 30));
+  }
+});
+```
 
 ## Where to go next
 
