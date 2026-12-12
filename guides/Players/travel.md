@@ -1,28 +1,65 @@
 ---
 title: Travel between places
-description: Teleport within a map, fast travel to the game's own points, light Floo flames, load any map, and reach places the game builds from several maps. Which call to use, and how each one reports back.
+description: Teleport within a map, fast travel to the game's own points, light Floo flames, load any map, and reach places the game builds from several maps. Which call to use, how each one reports back, and how to await one.
 sidebar:
   order: 305
 ---
 
 Hogwarts Legacy is not one map. Overland is one, and it holds the open world, the castle and Hogsmeade. Every dungeon is a map of its own, and a mod can add more. Players only see and hear others in the same map, so moving someone to another map also moves them out of everyone else's view (see [Virtual worlds](/guides/core-concepts/virtual-worlds/#worlds-and-maps)).
 
-Four calls move a player. Each queues the move on the player's client and returns a request id, and an event reports how it went.
+Four calls move a player. Each queues the move on the player's client and returns a request id, and an event reports how it went. Each also has an `Async` form that returns a promise instead; see [Awaiting a trip](#awaiting-a-trip).
 
 ## Which call to use
 
 | Call | Use it for | Where they land | Reported by |
 | --- | --- | --- | --- |
-| `player.teleport(x, y, z, options)` | A spot in the map the player is already in | The position you give | `playerTeleportComplete`, once they stand there |
-| `player.fastTravel(name)` | Anywhere the game has a fast-travel point | The game's own point | `playerFastTravelComplete`, once the game accepts the trip |
-| `player.travelToMap(map, options)` | Another map: a dungeon, a mod's map, or Overland at a spot | A position, a start tag, or the map's own start | `playerMapTravelComplete`, once they can play there |
-| `player.travelToPlace(name)` | A place the game builds from several maps, such as the intro's Gringotts | The place's own spawn | `playerMapTravelComplete`, once they can play there |
+| `player.teleport(x, y, z, options)` | A spot in the map the player is already in | The position you give | `playerTeleportCompleted`, once they stand there |
+| `player.fastTravel(name)` | Anywhere the game has a fast-travel point | The game's own point | `playerFastTravelCompleted`, once the game accepts the trip |
+| `player.travelToMap(map, options)` | Another map: a dungeon, a mod's map, or Overland at a spot | A position, a start tag, or the map's own start | `playerMapTravelCompleted`, once they can play there |
+| `player.travelToPlace(name)` | A place the game builds from several maps, such as the intro's Gringotts | The place's own spawn | `playerMapTravelCompleted`, once they can play there |
 
 - If the game has a fast-travel point there, use `fastTravel`. It is the game's own trip, with its own transition and landing.
 - For another map, or an exact spot the game has no point for, use `travelToMap`. Within the map the player is already in, use `teleport`: `travelToMap` to that map reloads all of it just to move them.
 - For a place no single map makes, use `travelToPlace`.
 
-When something has to happen after the player arrives, such as starting an encounter, wait for `playerMapTravelComplete`. `playerFastTravelComplete` fires as soon as the game accepts the trip, before the player lands.
+When something has to happen after the player arrives, such as starting an encounter, wait for `playerMapTravelCompleted`. `playerFastTravelCompleted` fires as soon as the game accepts the trip, before the player lands.
+
+The three events used to be called `playerTeleportComplete`, `playerFastTravelComplete` and `playerMapTravelComplete`. The old names are still raised alongside the new ones with the same arguments, but listen to the new ones.
+
+## Awaiting a trip
+
+`player.teleportAsync`, `player.fastTravelAsync`, `player.travelToMapAsync` and `player.travelToPlaceAsync` take the same arguments as the four calls and return a promise. It resolves with what the matching event carries, so an `async` function can move a player and carry on once the trip is over, without matching request ids itself:
+
+| Call | Resolves with | Rejects |
+| --- | --- | --- |
+| `teleportAsync(x, y, z, options)` | The teleport's completion, a `TeleportCompletion` | When the player disconnects first |
+| `fastTravelAsync(name)` | `{ requestId, status }` | For an unknown name, and when the player disconnects first |
+| `travelToMapAsync(map, options)` | The map trip's completion, a `MapTravelCompletion` | When the player disconnects first |
+| `travelToPlaceAsync(name)` | The place's completion, a `MapTravelCompletion` | For an unknown place, and when the player disconnects first |
+
+A trip that fails still resolves, so check its `status` as the event's handler would: 0 is success for every call. A fast travel resolves once the game accepts the trip, before the player lands.
+
+```js
+// server/main.js
+const DUNGEON = "/Game/Environment/Azkaban/Maps/Azkaban_Dungeon";
+
+async function sendToTrial(player) {
+  try {
+    const completion = await player.travelToMapAsync(DUNGEON);
+    if (completion.status !== 0) {
+      player.sendChat(`The trial could not start (status ${completion.status}).`);
+      return;
+    }
+    startTrial(player, completion.destination);
+  } catch {
+    // The player left before they arrived.
+  }
+}
+```
+
+`startTrial` stands for your own code. The matching event still fires for an awaited trip.
+
+A `TeleportCompletion` carries the `requestId` and `status`, the `requested` destination as you asked for it, the `destination` the player stands at, or `null`, and `groundSnapped`, `true` only when you asked for `snapToGround` and the game found ground to put them on.
 
 ## Teleporting within a map
 
@@ -32,7 +69,7 @@ When something has to happen after the player arrives, such as starting an encou
 
 `player.fastTravel(name)` takes one of the game's fast-travel ids, matched case-insensitively. The ids name Floo flames and other points the game travels to, such as `FT_CentralHogsmeade` or `FT_HW_GreatHall`. A trip to a point in a dungeon, such as `FT_DeathHallows`, changes maps too.
 
-It returns 0 for a name it does not know, without asking the player's game. Otherwise `playerFastTravelComplete` reports the `status`:
+It returns 0 for a name it does not know, without asking the player's game. Otherwise `playerFastTravelCompleted` reports the `status`:
 
 | Status | Meaning |
 | --- | --- |
@@ -88,11 +125,11 @@ Events.on("loadingFinished", async (player) => {
 });
 ```
 
-`saveFlooFlame` and `loadFlooFlames` stand for your own store. A lit flame is still a pick like any other: `playerFastTravelRequest` can refuse it, and `setFastTravelEnabled(false)` dims every flame whatever is lit. Both `getFastTravelUnlocked` and the event are the player's game's own report, like their position, so check a flame before you reward it.
+`saveFlooFlame` and `loadFlooFlames` stand for your own store. A lit flame is still a pick like any other: `playerFastTravelRequest` can refuse it, and `setFastTravelEnabled(false)` dims every flame whatever is lit. Both `getFastTravelUnlocked` and the event are the player's game's own report, like their position, so check a flame before you reward it. [Game progress](/guides/players/game-progress/) keeps the rest of what a player uncovers, such as the world map and solved puzzles, the same way.
 
 ## Loading another map
 
-`player.travelToMap(map, options)` loads any map by its package path. A path names the map's package, such as `"/Game/Levels/Overland/Overland"`, a dungeon such as `"/Game/Environment/Azkaban/Maps/Azkaban_Dungeon"`, or a mod's `"/<ModFolder>/Maps/<MapName>"`. To find a mod map's path, load it in the game and read the `LoadMap` line in the client log. The path's last segment is the `areaId` that `player.location()` reports there.
+`player.travelToMap(map, options)` loads any map by its package path, with a `MapTravelOptions` object as its options. A path names the map's package, such as `"/Game/Levels/Overland/Overland"`, a dungeon such as `"/Game/Environment/Azkaban/Maps/Azkaban_Dungeon"`, or a mod's `"/<ModFolder>/Maps/<MapName>"`. To find a mod map's path, load it in the game and read the `LoadMap` line in the client log. The path's last segment is the `areaId` that `player.location()` reports there.
 
 | Option | Meaning |
 | --- | --- |
@@ -101,11 +138,11 @@ Events.on("loadingFinished", async (player) => {
 | `playerStart` | Instead of `position`, a start tag, the way the game's own dungeon exits travel. A PlayerStart with that tag, else a dungeon of that name. On Overland, a dungeon's name lands at that dungeon's entrance. |
 | `levels` | Up to 8 more maps to load into the destination. See [Extra levels](#extra-levels). |
 
-Without `position` or `playerStart`, the player lands at the map's own start. Malformed paths and options throw before anything is sent.
+Without `position` or `playerStart`, the player lands at the map's own start. Overland's own start is a house dormitory, so there they land at their [spawn point](/guides/players/join-and-spawn/#spawn-points) instead when one is set. Malformed paths and options throw before anything is sent.
 
 The player's game checks the map is installed first and declines it otherwise, so a mod's map only works when the server requires that mod. List it in [Required CurseForge mods](/guides/hosting-a-server/configuration/#required-curseforge-mods).
 
-`playerMapTravelComplete(player, requestId, status, completion)` fires once the player can play in the new map:
+`playerMapTravelCompleted(player, requestId, status, completion)` fires once the player can play in the new map:
 
 | Status | Meaning |
 | --- | --- |
@@ -117,7 +154,7 @@ The player's game checks the map is installed first and declines it otherwise, s
 | 5 | The load ended in another map, which `completion.areaId` names. |
 | 6 | The player arrived, but one of `levels` did not load. |
 
-`completion` carries the `map` you asked for, the `place` it came from (see below, `null` here), the `areaId` the player settled in and the `destination` they stand at. `areaId` and `destination` are `null` unless the load settled.
+`completion` is a `MapTravelCompletion`. Besides the `requestId` and `status`, it carries the `map` you asked for, the `place` it came from (see below, `null` here), the `areaId` the player settled in and the `destination` they stand at. `areaId` and `destination` are `null` unless the load settled.
 
 ```js
 // server/main.js
@@ -132,7 +169,7 @@ function leaveDiagonAlley(player) {
   player.travelToMap("/Game/Levels/Overland/Overland", { playerStart: "Sil_LondonDungeon_DungeonMap" });
 }
 
-Events.on("playerMapTravelComplete", (player, requestId, status, completion) => {
+Events.on("playerMapTravelCompleted", (player, requestId, status, completion) => {
   if (status === 3) player.sendChat("This server's Diagon Alley mod is not installed.");
 });
 ```
@@ -155,7 +192,7 @@ Some places in the game have no map of their own to load. The game assembles the
 | `intro.vault` | The trial chamber below the Gringotts vault. As in the game, it is dark and needs Lumos. |
 | `intro.cliffside` | The intro's sunlit cliffside and ruins. |
 
-It returns 0 for a name that is no place, matched case-insensitively. Otherwise it is a `travelToMap` to the place's map, so `playerMapTravelComplete` reports it with the same statuses and `completion.place` set to its name.
+It returns 0 for a name that is no place, matched case-insensitively. Otherwise it is a `travelToMap` to the place's map, so `playerMapTravelCompleted` reports it with the same statuses and `completion.place` set to its name.
 
 ```js
 // server/main.js
@@ -164,7 +201,7 @@ Events.on("chatCommand", (player, message, command) => {
   player.travelToPlace("intro.gringotts");
 });
 
-Events.on("playerMapTravelComplete", (player, requestId, status, completion) => {
+Events.on("playerMapTravelCompleted", (player, requestId, status, completion) => {
   if (completion.place && status !== 0) player.sendChat(`Could not reach ${completion.place} (status ${status}).`);
 });
 ```
@@ -175,4 +212,5 @@ Each place is a map of its own. Players there only meet others who went to the s
 
 - [Join and spawn](/guides/players/join-and-spawn/) for spawn points, deaths and respawns.
 - [Virtual worlds](/guides/core-concepts/virtual-worlds/) for how maps and worlds decide who sees whom.
+- [Game progress](/guides/players/game-progress/) for keeping the Floo flames, map and puzzles a player has uncovered.
 - [Server configuration](/guides/hosting-a-server/configuration/#required-curseforge-mods) for requiring the mods whose maps you load.
