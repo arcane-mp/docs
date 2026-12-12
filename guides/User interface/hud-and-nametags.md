@@ -1,6 +1,6 @@
 ---
 title: HUD, prompts and nametags
-description: Hide parts of the game's HUD, float an interaction prompt over the world, and set the names, colours and lines over players' heads.
+description: Hide parts of the game's HUD, read and change the player's own HUD settings, float an interaction prompt at a place in the world or over an entity, and set the names, colours and lines over players' heads.
 sidebar:
   order: 610
 ---
@@ -26,7 +26,21 @@ The game also hides groups of its own, and a group stays hidden while either sid
 
 A hidden group is held by the mod, not by your resource: `showGroup` from any resource releases it, and stopping your resource does not, so show what you hid yourself. Every group comes back when the player disconnects.
 
-`Hud.setVisible(false)` hides the whole HUD with one switch for the whole client. Any resource can turn it back on, and it is not restored on disconnect, so prefer groups. `Settings.setHud` changes the player's own HUD settings and belongs only behind a settings panel they opened.
+`Hud.setVisible(false)` hides the whole HUD with one switch for the whole client. Any resource can turn it back on, and it is not restored on disconnect, so prefer groups.
+
+### The player's HUD settings
+
+`Settings.getHud()` reads the HUD and minimap page of the player's own settings. Its switches are `minimal`, `notifications`, `specialNotifications`, `xp`, `mission`, `tutorial`, `spell`, `map`, `meters`, `beacons`, `target`, `targetName`, `targetHighlights`, `toolWheel`, `enemyDamage`, `beastControls` and `minimapPath`, each `true`, `false` or `null`. `minimapSize` is a number, and `minimapOpacity` a number from 0 to 1, or `null`.
+
+`Settings.setHud(patch, options)` writes any of those fields and returns how many it applied. Pass `{ persist: true }` to write the player's saved settings, as a settings panel would; without it the change is for this run only, though the game also saves on its own schedule. These are the player's choices, so write them only from a settings panel they opened. To hide the HUD for a cutscene or a duel, hide groups as above: they leave these settings alone, so nothing has to be put back.
+
+```js
+// client/main.js
+// A settings panel's "Show XP" checkbox.
+function showXp(checked) {
+  Settings.setHud({ xp: checked }, { persist: true });
+}
+```
 
 ## Interaction prompts
 
@@ -53,6 +67,23 @@ Key.bind("f", () => {
 ```
 
 The server receives `shop:open` as a request from the client, so check there that the player really stands at the counter before opening anything. [Authority](/guides/core-concepts/authority/) covers handling what a client sends.
+
+### Over an entity
+
+`Hud.showPromptOn(kind, id, key, label, heightCm)` hangs the prompt over an entity's body instead and follows it every frame. `kind` is `"player"`, `"npc"`, `"beast"`, `"worldObject"` or `"character"`, and `id` is the entity's id. The prompt sits `heightCm` above the body's origin, 110 by default. It is the same single prompt, so it replaces any prompt shown, and `Hud.hidePrompt()` takes it away.
+
+`showPromptOn` returns `false` when there is no entity of that kind with that id here now. Once the entity has no body on this client, because it streamed out or was destroyed, the prompt hides itself.
+
+```js
+// client/main.js
+// The server tells the player which shopkeeper they stand next to, or null.
+Events.on("shop:keeper", (payload) => {
+  if (!payload) return Hud.hidePrompt();
+  Hud.showPromptOn("npc", payload.npcId, Key.getLabel("f"), "Talk to the shopkeeper", 200);
+});
+```
+
+Both prompt calls take a font as their last argument, a family registered with `Fonts.register`, for text in a script the UI font lacks. Without it, or while it has not loaded, the prompt uses the UI font. `Hud.showPrompt` also takes the position as one `{ x, y, z }` object in place of `x, y, z`, and the font then comes fourth.
 
 ## Nametags
 
@@ -86,6 +117,8 @@ Each client can change what its own player sees, without affecting anyone else:
 - `Nametags.setVisible(false)` hides every nametag. A nametag the server hid stays hidden either way.
 - `Nametags.setHealthVisible(false)` hides the health bars and keeps the names.
 - `Nametags.setSelfVisible(true)` draws the player's own nametag, as others see it. It is off by default.
+
+`Nametags.isVisible()`, `Nametags.isHealthVisible()` and `Nametags.isSelfVisible()` read these switches back, for a settings panel that shows the player's current choice.
 
 `Nametags.setLabel(entityId, text, durationMs, color)` hangs a passing line above a player's name, for speech, an emote or a status. It follows them and fades and hides with the name. It lasts 6 seconds by default, a duration of 0 or less holds it until cleared, and `\n` starts a new line. `color` is a packed `0xAARRGGBB` number; leave it out for the nametag's own colour. Labels are local: the server sends the event, and each client draws it:
 

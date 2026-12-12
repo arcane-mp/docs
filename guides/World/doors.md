@@ -7,7 +7,7 @@ sidebar:
 
 Hogwarts and Overland are full of the game's own doors and locks, and each player's game normally keeps their state in that player's save. The server can take over any of them, so that a door is locked or open for everyone.
 
-Portcullises, the Astronomy rune gate, goblin camp gates and crawl grates are not doors, and no `Doors` call reaches them. See [Gates](/guides/world/gates/).
+Portcullises, the Astronomy rune gate, goblin camp gates, crawl grates and the Arithmancy doors are not doors, and no `Doors` call reaches them. See [Gates](/guides/world/gates/).
 
 ## Holding a door's state
 
@@ -24,7 +24,7 @@ Doors.set(hallDoor, { locked: null, open: true });
 | `locked` | Held locked. Only a door that has a lock can be locked. | Held unlocked | Left to each player's save |
 | `open` | Held open | Held closed; it still swings for anyone who walks into it unless it is locked | Left to swing on its own |
 
-At runtime a field you leave out keeps whatever the server already holds for it, but the current type declarations ask for every field, `lockLevel` included, so pass `null` for the ones you mean to leave to the game.
+A field you leave out keeps whatever the server already holds for it, and `null` leaves it to the game.
 
 Each player's game re-applies what the server holds as the door streams in, so players who arrive later see it too.
 
@@ -151,13 +151,16 @@ Those entrances open for them as they would for a member of that house, with the
 - The entrance opens only in that player's game. Other players' games still show it closed.
 - It lasts for the player's connection, so set it again when they rejoin.
 
+[Houses and common rooms](/guides/world/houses-and-common-rooms/#common-room-entrances) covers the other side: holding an entrance open or shut for everyone, and barring one for a player with `player.commonRoomsBarred`.
+
 ## On the client
 
 Client scripts can change doors too, but only for their own player, and the server's held state always wins:
 
 - `Doors.setLocked(selector, locked)` locks or unlocks matching doors on this client only, until they stream in again.
 - `Doors.setPolicy(policy)` keeps streamed doors unlocked or locked on this client: unlock all of them, a list, or all except a list, and lock a list, which beats any unlock.
-- `Doors.superAlohomora(true)` lets every lock open to a key or Alohomora, whatever the player's Alohomora level, key-only locks included. Locks the server holds still refuse, and it is cleared on disconnect.
+- `Doors.superAlohomora(true)` lets every lock open to a key or Alohomora, whatever the player's Alohomora level, key-only locks included. Locks the server holds still refuse, and it is cleared on disconnect. `Doors.isSuperAlohomora()` tells whether it is on.
+- `Doors.openNearby(radius)` opens the doors near the player on this client, and `Doors.unlockNearby(radius)` unlocks them.
 - `Doors.held()` lists the door states the server holds, as this client received them.
 
 ## With Foundations
@@ -178,7 +181,8 @@ That is a fragment of the file. Staff in its `adminGroups` manage it in game wit
 
 ## Where to go next
 
-- [Gates](/guides/world/gates/) for portcullises, the rune gate, camp gates and crawl grates.
+- [Gates](/guides/world/gates/) for portcullises, the rune gate, camp gates, crawl grates and the Arithmancy doors.
+- [Houses and common rooms](/guides/world/houses-and-common-rooms/) for the common-room entrances and the dormitory staircases.
 - [Loot](/guides/world/loot/) for chests behind your doors.
 - [Authority](/guides/core-concepts/authority/) for why a request like `doorUnlockRequest` is the server's to decide.
 - [Appearance](/guides/players/appearance/#house-and-gender) for setting a player's house.

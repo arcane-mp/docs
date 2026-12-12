@@ -1,6 +1,6 @@
 ---
 title: Loot
-description: Place chests, moonstone deposits and foragables the server owns, decide what each player finds in them, refill them, refuse the game's own loot, or run the game's own deposits and foragables from the server.
+description: Place chests, moonstone deposits and foragables the server owns, decide what each player finds in them, refill them, refuse the game's own loot, turn off the Field Guide's collectables on a client, or run the game's own deposits and foragables from the server.
 sidebar:
   order: 530
 ---
@@ -23,6 +23,7 @@ const chestId = Lootables.place("chest", x, y, z, 90, {
 | `items` | What it holds, as `{ itemId, count }` entries with ids from the [inventory catalog](/guides/players/inventory/#reading) |
 | `locked` | A locked lootable offers nothing to take |
 | `mode` | `"shared"` (the default): a take empties it for everyone. `"perPlayer"`: a take empties it only for the player who took it. |
+| `open` | Chests only: holds the lid open or shut, as `Lootables.setOpen` does. Left out, the game moves it. |
 | `model` | The Blueprint to show. It defaults to a Hogwarts chest, a small moonstone deposit, or the foragable plant that gives the item. |
 | `virtualWorld`, `map` | The [virtual world](/guides/core-concepts/virtual-worlds/#loot-zones-and-sounds) to place it in, and the map that world is in, by its `areaId`. World 0 of Overland by default. |
 
@@ -53,6 +54,7 @@ Who may loot what, when a lootable refills and whether its contents survive a re
 | `Lootables.setItems(id, items)` | What it holds; an empty list empties it |
 | `Lootables.setLocked(id, locked)` | Whether it can be taken from |
 | `Lootables.setMode(id, mode)` | `"shared"` or `"perPlayer"` |
+| `Lootables.setOpen(id, open)` | Swings a chest's lid open, with its sound, or shut, and holds it there. An empty chest stays shut, the lid swings back after a player loots it, and a chest that streams in shows the lid already there. It throws for a moonstone or a foragable. |
 
 ## What one player sees
 
@@ -91,6 +93,19 @@ Events.on("entityStateChange", (entity, key) => {
 
 Handlers run synchronously, so answer straight away: a returned Promise refuses nothing. Refusing moonstones and foragables only stops the player taking them; to take them out of the world, set their [loot policy](#the-games-own-deposits-and-foragables).
 
+### Field Guide collectables
+
+The Field Guide pages and flying books scattered through the world are the game's collectables. A client script turns them off for its own player with `World.setCollectablePolicy(true, families)`, without writing anything to the player's save:
+
+```js
+// client/main.js
+World.setCollectablePolicy(true, { flyingBooks: true, spawnedPages: true });
+```
+
+`families` names the families to act on, `fieldGuidePages`, `flyingBooks` and `spawnedPages`, and only those set `true` are touched. Leave it out to act on all three. The call returns how many of the game's actors it wrote to, and `World.collectablePolicy()` reads the setting for each family.
+
+`World.setCollectablePolicy(false)` turns them back on, but a book or page already destroyed comes back only when its part of the world streams in again. Chests, ancient magic, astronomy, Merlin trials and balloons are separate systems, and the policy does not reach them.
+
 ## The game's own deposits and foragables
 
 Each player's game spawns its own moonstone deposits and foragables across Overland, so every player has their own copy of each, and a deposit one player mines is still there for the next. `World.setLootPolicy(policy)` decides who spawns them, for each family:
@@ -115,7 +130,15 @@ A family you leave out keeps its policy, and `World.lootPolicy` reads both. Any 
 
 Under `"server"`, every place in Overland where the game spawns a moonstone deposit or a foragable, 4,005 of them, holds a lootable the server places once for everyone, in world 0 of Overland. Each is streamed to the players within 150 metres of it, and players mine and pick them the game's way. A take empties the spot and adds the items to the taker's inventory, as a lootable's do, and the spot restocks once its kind's respawn time has passed.
 
-Loot spots are not lootables: `Lootables.list()` leaves them out, no `Lootables` call reaches them, and a take raises `lootSpotTaken(player, spotId, items)` instead of `lootableTaken`.
+Loot spots are run apart from your lootables: `Lootables.list()` leaves them out, `LootSpots` calls take a spot's id, and a take raises `lootSpotTaken(player, spotId, items)` instead of `lootableTaken`. Each spot is still placed as a lootable, and `LootSpots.getLootableId(id)` returns that lootable's id, for `Lootables.get` or `Lootables.setView`, or 0 while the spot is not placed or the id is unknown. The lootable id changes each time the spot is placed again, so look it up when you need it rather than keeping it:
+
+```js
+// server/main.js
+function hideSpotFrom(player, spotId) {
+  const lootableId = LootSpots.getLootableId(spotId);
+  if (lootableId !== 0) Lootables.setView(lootableId, player, { items: [] });
+}
+```
 
 Only Overland's spots run. Under `"server"`, as under `"suppressed"`, the game's own deposits and foragables in dungeons are hidden too, and nothing takes their place.
 

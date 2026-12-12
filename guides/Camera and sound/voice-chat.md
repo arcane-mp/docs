@@ -1,6 +1,6 @@
 ---
 title: Voice chat
-description: Who hears whom in proximity voice chat, how far voices carry, whispering and shouting, muting players, and the voice settings each player controls.
+description: Who hears whom in proximity voice chat, how far voices carry, whispering and shouting, muting players, the voice settings each player controls, and hearing spoken incantations on the microphone.
 sidebar:
   order: 720
 ---
@@ -81,7 +81,7 @@ Key.bind("f3", () => {
 // server/main.js
 // The dead tell no tales.
 Events.on("playerDied", (player) => Voice.setPlayerMuted(player, true));
-Events.on("playerDownedEnd", (player) => Voice.setPlayerMuted(player, false));
+Events.on("playerDownedEnded", (player) => Voice.setPlayerMuted(player, false));
 ```
 
 All of these belong to the player's connection: they last until the player disconnects, and are gone when they come back. They also outlast the resource that set them, so undo them when your resource stops if it should not leave players muted.
@@ -110,7 +110,7 @@ Events.on("voice:talking", (update) => {
 
 ## On the client
 
-A client's `Voice` controls the player's own voice chat:
+Players find their voice chat and microphone settings in the game's Settings, under the ArcaneMP category. A client's `Voice` controls the player's own voice chat from a script:
 
 | Call | Does |
 | --- | --- |
@@ -124,13 +124,45 @@ A client's `Voice` controls the player's own voice chat:
 | `Voice.setNoiseSuppression(enabled)` | Filters steady background noise |
 | `Voice.setInputDevice(name)` | Picks a microphone from `Voice.getInputDevices()`, or the default for an empty name |
 
-Each has a getter, and `Voice.hasMicrophone()` tells you whether the player has one working. `voiceStart` and `voiceStop` fire on the client as the player starts and stops talking, and `Voice.isTalking()` reads it.
+Each has a getter: `Voice.isEnabled()`, `getVolume()`, `getHearingRange()`, which reads 0 while the server's ranges apply unreduced, `getPushToTalkKey()`, `getPushToTalkReleaseDelay()`, `getTransmitMode()`, `getActivationThreshold()`, `isNoiseSuppressionEnabled()` and `getInputDevice()`. `Voice.getRange()` reads the server's normal range and `Voice.getTier()` the player's tier, and `Voice.hasMicrophone()` tells you whether the player has a microphone working. `voiceStart` and `voiceStop` fire on the client as the player starts and stops talking, and `Voice.isTalking()` reads it.
 
 Push-to-talk sends nothing while the chat is open, a [web view](/guides/user-interface/web-views/#focus-and-input) has focus, the controls are locked or the game is in the background. Voice activation keeps sending through all of them.
 
 Nothing here is saved: the settings last until the game closes, and follow the player to other servers they join meanwhile. A resource with a voice settings panel saves the player's choices itself and applies them again when they join.
 
 Voice chat plays outside the game's sound engine, so the game's volume settings and the `Audio` calls do not change it.
+
+## Spoken incantations
+
+The client's `Speech` global hears players say spell incantations into the voice chat microphone. It casts nothing: your resource listens for the incantations it wants and decides what each one does. Recognition runs on the player's machine and sends nothing anywhere.
+
+The incantations come from a fixed list built into the client. `Speech.incantations()` returns their ids, each the spell's name as [`Spells.loadout()`](/guides/players/progression/) names it. Some are said differently from their id: `Expulso` is said "Bombarda", `Imperius` "Imperio" and `Wingardium` "Wingardium Leviosa".
+
+`Speech.listen(ids)` listens for the ids you give, replacing your resource's list, and throws a `TypeError` for an id `incantations()` does not list. `Speech.stop()`, or `Speech.listen([])`, stops. Your resource's list ends when it stops.
+
+When the player says one, the client raises `incantation` with `{ id }` for each resource whose list holds that id, at most a few times a second. It carries only the id: no audio, no text and no score.
+
+```js
+// client/main.js
+const WANTED = ["Expulso", "Wingardium"];
+Speech.listen(WANTED.filter((id) => Speech.incantations().includes(id)));
+
+Events.on("incantation", (spoken) => Events.emitServer("spell:spoken", spoken));
+```
+
+An incantation forwarded to the server is the client's claim, like anything a client sends, so check it there before it does anything:
+
+```js
+// server/main.js
+const SPOKEN = new Set(["Expulso", "Wingardium"]);
+
+Events.onClient("spell:spoken", (player, spoken) => {
+  if (!spoken || typeof spoken.id !== "string" || !SPOKEN.has(spoken.id)) return;
+  player.sendChat(`You said ${spoken.id}.`);
+});
+```
+
+A player on push-to-talk is heard only while they transmit, and one on voice activation whenever a resource listens. `Speech.isAvailable()` tells you whether the client can hear incantations now: the speech model is installed and loaded, and the voice chat microphone is open. It is `false` with voice chat off or no microphone, so keep another way to cast for those players.
 
 ## Where to go next
 

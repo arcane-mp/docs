@@ -1,6 +1,6 @@
 ---
 title: Inventory
-description: Give, take and move items in a server-owned inventory, change several things at once safely, save inventories between visits, adopt items the game hands out, use tools from a script, and decide how much gear a player holds and what its stats are worth.
+description: Give, take and move items in a server-owned inventory, change several things at once safely, change how many of an item one stack holds, find a mount's holders, save inventories between visits, adopt items the game hands out, use tools from a script, decide how much gear a player holds and what its stats are worth, list and identify gear from a client script, and keep large grants quiet.
 sidebar:
   order: 320
 ---
@@ -32,7 +32,7 @@ Each row in `list()` is an item:
 | `appearanceOverride` | Worn gear only: the gear id whose look it shows, as players choose in the Equipment menu, or `""` for its own |
 | `stats` | Gear only: the item's [roll](#gear-stats), or `null` until the player's game has reported it |
 
-`InventoryCatalog` describes every item the game knows: `InventoryCatalog.get(itemId)` returns its default holder, stack size and kind, `has(itemId)` tests an id, and `list(filter)` lists definitions, for example every consumable.
+`InventoryCatalog` describes every item the game knows: `InventoryCatalog.get(itemId)` returns its default holder, `maxStack` and kind, `has(itemId)` tests an id, and `list(filter)` lists definitions, for example every consumable. The server can raise or lower an item's stack size; see [Stack sizes](#stack-sizes).
 
 ## Changing
 
@@ -88,9 +88,37 @@ function buyEdurus(player) {
 }
 ```
 
+## Stack sizes
+
+Each item has a limit on how many of it one stack may hold, the game's own `MaxInventoryStack`, and the catalog's `maxStack` reads it. `InventoryCatalog.setMaxStack(itemId, max)` changes it for every player, from 1 to 1000000, and `null` gives the item back the game's own limit. `give`, `patch` and `replace` check the new limit, and every client's game takes the bigger stack too:
+
+```js
+// server/main.js
+InventoryCatalog.setMaxStack("LacewingFlies", 500);
+console.log(InventoryCatalog.get("LacewingFlies")?.maxStack); // 500
+```
+
+It applies to stacking items, of the kind `"item"`, and refuses gear, tools, mounts and Knuts. Lowering a limit keeps stacks already over it, but they cannot grow.
+
+## Mount holders
+
+Mounts sit in holders that come in pairs, one pair for each category of mount: a storage holder, and an active holder that the mount wheel reads. `move` of a mount into its active holder swaps the mount that was there back to storage.
+
+`InventoryCatalog.holderPair(holder)` takes either half of a pair, matched case-insensitively, and returns both as `{ storageHolder, activeHolder }`. It returns `null` for an ordinary holder. Use it to find the active holder for a mount's row:
+
+```js
+// server/main.js
+function slotMount(player, itemId) {
+  const row = player.inventory.list().find((item) => item.itemId === itemId && item.kind === "mount");
+  const pair = row ? InventoryCatalog.holderPair(row.holder) : null;
+  if (!row || !pair || row.holder === pair.activeHolder) return;
+  player.inventory.move(itemId, { fromHolder: row.holder, toHolder: pair.activeHolder });
+}
+```
+
 ## Saving inventories
 
-The server writes nothing to disk, so save the inventory whenever it changes and give it back when the player returns. `playerInventoryUpdated` fires with every row and the new revision after each change, and `replace` restores a saved list in one step, gear variations included. The changes include gear and mounts the player changes in game: identifying a piece, what they wear, their hood, the look a worn piece shows and the mount they have slotted. `player.inventory` still reads inside `playerDisconnect`, so a last save can run there. Restore it once the player's load screen is gone:
+The server writes nothing to disk, so save the inventory whenever it changes and give it back when the player returns. `playerInventoryUpdated` fires with every row and the new revision after each change, and `replace` restores a saved list in one step, gear variations included. The changes include gear and mounts the player changes in game: identifying a piece, what they wear, their hood, the look a worn piece shows and the mount they have slotted. `player.inventory` still reads inside `playerDisconnected`, so a last save can run there. Restore it once the player's load screen is gone:
 
 ```js
 // server/main.js
@@ -227,6 +255,38 @@ The rules change only what the gear adds. Each row's `stats` and the item toolti
 const robe = LocalPlayer.equippedGear()?.Back;
 const roll = robe ? LocalPlayer.gearStats(robe.itemId, robe.variation) : null;
 if (roll) console.log(`Robe level ${roll.level}: offense ${roll.offense}, defense ${roll.defense}`);
+```
+
+`LocalPlayer.gameplayStat(name, field)` reads one of the character's gameplay stats as the game holds it now, such as `"OffenseStat"`, `"DefenseStat"`, `"CooldownStat"`, `"StatDamageMultiplier"` or `"StatDamageReduction"`. `field` is `"Current"`, the default, `"Base"`, `"Min"` or `"Max"`. It returns `null` without a character or for a name the game does not have.
+
+### Gear on the client
+
+A client script can work with the local player's gear itself, for a gear screen of its own, through the game's own gear manager:
+
+- `LocalPlayer.gearSlots()` lists the gear slots: `Head`, `Face`, `Neck`, `Hand`, `Back` and `Outfit`. Boots and trousers are part of `Outfit`, not slots of their own.
+- `LocalPlayer.availableGear(slot)` lists the gear the player owns for one slot, matched case-insensitively, each piece with its `itemId`, `variation`, `slot` and whether it is `equipped`: the list a gear screen shows for that part of the body. It includes gear that mods add, and returns `null` for an unknown slot. `LocalPlayer.equippedGear()` reads what is worn in every slot.
+- `LocalPlayer.unidentifiedGearCount()` counts the pieces the player has not identified, so an identify button can show only when there is something to identify. `LocalPlayer.identifyGear()` identifies all of them and returns how many it did.
+- `LocalPlayer.setGearStat(gearId, variation, statName, value)` writes one stat of a piece the player owns through the game's gear manager, and returns the game's verdict. `"IsIdentified"` identifies that one piece, and the name of any whole-number column of the game's `GearItemsDynamic` table sets that column.
+
+Until the gear manager is up, `gearSlots()` is empty, `availableGear` and `equippedGear` return `null`, and `unidentifiedGearCount` and `identifyGear` return -1.
+
+```js
+// client/main.js
+Key.bind("i", () => {
+  if (LocalPlayer.unidentifiedGearCount() > 0) Game.notify(`Identified ${LocalPlayer.identifyGear()} pieces of gear.`);
+});
+```
+
+Gear the server grants arrives unidentified unless `give` passes `identified: true`. Identifying it and every `setGearStat` write reach the server as inventory changes, like the gear changes the player makes in game, so the server keeps whatever roll the client wrote. Treat a roll as the player's claim, as with every client report.
+
+## Quiet grants
+
+On the client, `LocalPlayer.muteNotifications(ms)` silences the HUD's notification banners, for pickups, unlocks, experience, missions and tutorials, for a while, then gives the player's own settings back. `ms` is 3000 by default and at most 20000, and it returns the time it applied. Logging in already does this, so use it around a large grant later in the visit:
+
+```js
+// client/main.js
+// The server emits "shop:restock" just before it gives the player a crate of items.
+Events.on("shop:restock", () => LocalPlayer.muteNotifications(5000));
 ```
 
 ## Where to go next

@@ -1,6 +1,6 @@
 ---
 title: Server configuration
-description: Every server.json key and command-line flag, passwords, required CurseForge mods, respawning, and the information API.
+description: Every server.json key and command-line flag, passwords, required CurseForge mods and reading them from a client script, respawning, and the information API.
 sidebar:
   order: 910
 ---
@@ -127,6 +127,8 @@ Every join checks the required mods with CurseForge. The player's game installs 
 
 The game only changes its mods when it starts. When a join installs a mod, replaces an outdated copy or turns off a mod your server does not require, the game restarts and joins your server again by itself. Turned-off mods stay installed. While your server requires mods, any mod a player copied into the game's `Phoenix/Mods` folder by hand is moved to `Phoenix/ArcaneMP-ParkedMods` beside it. A server that requires none leaves those mods in place.
 
+Content your own resources bring needs no CurseForge project: cooked `.pak` files in a resource's `paks` folder reach players as they join, with no restart. See [Unreal content](/guides/getting-started/first-resource/#unreal-content). Paks players put in the game's `Paks/~mods` or `LogicMods` folders by hand do not load under ArcaneMP.
+
 ### Rejected joins
 
 A required mod that cannot be checked, installed or updated turns the player away before the world loads. The message lists the failed mods first, each with its cause, and shows only its first few lines. The player's [client log](/guides/getting-started/debugging/#where-output-goes) holds every line.
@@ -141,6 +143,28 @@ A required mod that cannot be checked, installed or updated turns the player awa
 | The game could not remove or move a mod folder when it started | Quit the game, close whatever holds the folder or move it out of `Phoenix/Mods` by hand, and start again. |
 
 An install that is broken, or whose last attempt failed, is installed again at the next join, so players do not need to reinstall a mod by hand.
+
+### Reading a player's mods
+
+A client script can see which CurseForge mods its player has with `Mods.list()`. It lists every installed mod and every mounted one, by project ID:
+
+| Field | Meaning |
+| --- | --- |
+| `id` | The CurseForge project ID, the number `curseforge.mods` names |
+| `name` | The mod's name on CurseForge, or its plugin name when it is only mounted |
+| `version` | The installed file's display name on CurseForge, such as `"Better Brooms 1.2"`; empty when it is only mounted |
+| `fileId` | The installed CurseForge file ID, which changes with every update; 0 when it is only mounted |
+| `mounted` | Whether the mod's content is loaded in this game, enrolled as the game started or mounted for this server |
+
+Installed mods come from the game's CurseForge library, which it reads once its CurseForge session is up, shortly after the game starts. Until then, only mounted mods are listed.
+
+```js
+// client/main.js
+const loaded = Mods.list().filter((mod) => mod.mounted);
+Events.emitServer("mods:report", loaded.map((mod) => ({ id: mod.id, fileId: mod.fileId })));
+```
+
+What a client reports about its mods is its own claim, like anything it sends.
 
 ## Respawning
 

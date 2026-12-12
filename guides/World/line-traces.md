@@ -24,7 +24,7 @@ To see where a trace runs while you work on it, draw it with [Shapes](/guides/wo
 
 ## What it hits
 
-By default a trace stops where the game's visibility checks stop: the ground, buildings and objects, and players' bodies, where it also names the bone it hit. The options change that:
+By default a trace stops where the game's visibility checks stop: the ground, buildings and objects, and another player only while they are PvP-hostile, on their capsule and with no bone. With `ignoreSelf: false` it also stops on the local player's body, where it names the bone it hit. The options change that:
 
 | Option | Default | Does |
 | --- | --- | --- |
@@ -39,11 +39,13 @@ By default a trace stops where the game's visibility checks stop: the ground, bu
 | Field | Meaning |
 | --- | --- |
 | `location`, `normal` | Where it hit and the surface's direction there; on flat ground, `normal.z` is close to 1 |
-| `distance` | How far from `start`, in centimetres |
+| `impactPoint`, `impactNormal` | The point on the surface and the surface's direction there. For a line trace they are the same as `location` and `normal` |
+| `distance`, `time` | How far from `start`, in centimetres, and as a fraction of the way from `start` to `end`, from 0 to 1 |
 | `surface` | What the surface is made of, such as `"Grass"`, `"Stone"`, `"Wood"` or `"Water"`, or `null` |
 | `objectType` | The kind of thing hit, such as `"worldStatic"` |
 | `entity` | For a player, NPC, world object, beast or character, its `type` and `id`, the same id the server uses; `null` for the level and anything else |
 | `bone` | The bone hit on a body, or `null` |
+| `levelObject` | The key of the placed level object hit, the same on every client, or `null`. See [Level objects](/guides/world/level-objects/#what-the-player-is-looking-at) |
 | `startPenetrating` | Whether the line started inside what it hit; its `normal` is then unreliable |
 
 `actor` and `component` name the game's own objects, and the names differ between players' games.

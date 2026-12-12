@@ -1,6 +1,6 @@
 ---
 title: Custom spells
-description: Define spells of your own on top of the game's, give them to players, react to their casts, price them and modded spells in PvP, and add spell lessons of your own.
+description: Define spells of your own on top of the game's, give them to players, react to their casts, price them and modded spells in PvP, cast, follow and refuse spells from a client script, hold casting and aiming off, play the game's abilities on players, and add spell lessons of your own.
 sidebar:
   order: 345
 ---
@@ -36,6 +36,9 @@ Spells.define({
 | `incantation` | Another player spell whose line the caster says, or `"none"` for a silent cast. The base's line by default |
 | `stats` | Numbers that replace the base's; see [Stats](#stats) |
 | `parts` | Parts taken from other player spells; see [Parts](#parts) |
+| `category` | The game's spell category to list it under instead of its base's: `"control"`, `"force"`, `"damage"`, `"utility"` or `"darkArts"`. It sets the colour behind it on the spell bar and the spell menu's tab it is listed under, nothing it does |
+| `needsTarget` | `false` lets a spell whose base is the Killing, Cruciatus or Imperius Curse cast with nothing locked on, as other spells do. Those bases otherwise refuse a cast without an enemy target, a player included. Left out, the base's own rule |
+| `record` | A mod pak's own spell record to run in place of the base's, as a plugin-rooted `Package.Object` path. The base still gives the spell its row in the game's data, its category and its symbol, and is what a player without the pak casts |
 
 `name` and `description` can't hold `<`, `>`, `{` or `}`. The game finds a spell's title by its id, so an id the game already uses for some text of its own shows that text instead of `name`. If your name doesn't show, pick a more distinctive id.
 
@@ -55,8 +58,9 @@ Spells.define({
 | `playerDuration` | How long its effect holds a player it hits, in seconds | 0 to 3,600 |
 | `chargeTime` | Its charge time | 0 to 60 |
 | `impulse` | How hard it pushes what it hits | 0 to 1,000,000 |
+| `outOfCombatCooldownRate` | Its cooldown rate outside a fight, the game's `NonCombatCooldownMultiplier`, in place of the base's | 0 to 100 |
 
-A stat left out, or `null`, keeps the base's value, and a value out of range is clamped. An unknown stat throws. Like every spell's, a defined spell's `cooldown` only runs in full in a fight: outside one, the game recharges spells far faster. See [Spell cooldowns](/guides/pvp/hits-and-defeat/#spell-cooldowns).
+A stat left out, or `null`, keeps the base's value, and a value out of range is clamped. An unknown stat throws. Like every spell's, a defined spell's `cooldown` only runs in full in a fight: outside one, the game recharges spells far faster, at the rate `outOfCombatCooldownRate` changes. See [Spell cooldowns](/guides/pvp/hits-and-defeat/#spell-cooldowns), and [Setting a cooldown from the server](/guides/pvp/hits-and-defeat/#setting-a-cooldown-from-the-server) for a cooldown that runs the same in and out of a fight.
 
 ### Parts
 
@@ -85,6 +89,33 @@ Spells.define({
 
 With `parts: { projectile: "Glacius", onHit: "Glacius" }`, the same Confringo fires an ice bolt that freezes.
 
+A part can also be `"none"`, or an asset path written `"/Game/Dir/Asset"`, at most 160 characters. For `projectile`, `onHit` and `muzzle` the path names an effect: a Niagara or Cascade system, an Ak sound event or a MultiFX2 asset. For `cast` it names an Able ability.
+
+| Part | `"none"` | An asset path |
+| --- | --- | --- |
+| `projectile` | The bolt still flies and hits, unseen, with no trail, sound or impact effects | The effect draws the bolt, attached to it, in place of its own look |
+| `onHit` | The hit leaves no effect or reaction, and only reports: `pvpHit`, `playerSpellCast` | As `"none"`, with the effect played where the bolt lands |
+| `muzzle` | No effects or sounds at the wand tip | The effect in place of the wand-tip ones |
+| `cast` | — | The ability is the cast's animation and timing. It must fire the wand, as every stock wand cast does |
+
+```js
+// server/main.js
+// An unseen, silent bolt that only reports what it hits. The script decides the rest.
+Spells.define({
+  id: "Hex",
+  base: "Confringo",
+  name: "Hex",
+  incantation: "none",
+  category: "darkArts",
+  parts: {
+    projectile: "none",
+    onHit: "none",
+    muzzle: "none",
+    cast: "/Game/Pawn/Student/Abilities/Attacks/ABL_WandCast_Diffindo",
+  },
+});
+```
+
 ### Icons
 
 `icon` is a PNG in one of your resources, written `"<resource>/<path>.png"`, such as `"my-spells/img/firestorm.png"`. The spell bar and the spell menus show it in place of the base's symbol. Each player's game reads it from the resource it downloaded, so:
@@ -95,9 +126,9 @@ With `parts: { projectile: "Glacius", onHit: "Glacius" }`, the same Confringo fi
 
 ### Reading and removing spells
 
-`Spells.get(id)` returns one spell, matching the id whatever its case, or `null`. `Spells.list()` returns every one. A definition reads back as the server keeps it: the spells it names are spelled the game's way, `name` is filled in, and `icon` and `incantation` are `null` where they are the base's. Its `lock` is `Spell_` followed by its id.
+`Spells.get(id)` returns one spell, matching the id whatever its case, or `null`. `Spells.list()` returns every one. A definition reads back as the server keeps it: the spells it names are spelled the game's way, `name` is filled in, `icon`, `incantation`, `category` and `record` are `null` where they are the base's, and `needsTarget` is `false` for a spell that casts without a target, or `null` for the base's rule. Its `lock` is `Spell_` followed by its id.
 
-The server holds up to 32 defined spells, across every resource. They belong to the server, not to the resource that defined them, so they stay when it stops. Defining the same spell again when it starts back changes nothing.
+The server holds up to 128 defined spells, across every resource, and `define` throws once the table is full. They belong to the server, not to the resource that defined them, so they stay when it stops. Defining the same spell again when it starts back changes nothing.
 
 `Spells.remove(id)` removes a spell for players who join later. Players already connected keep it until they reconnect, so close its lock for them as well. It returns `false` for an id the server doesn't hold.
 
@@ -116,11 +147,13 @@ Events.on("worldReady", (player) => {
 
 The client half is the `spells:policy` handler in [Progression](/guides/players/progression/#spells). The game only shows the spell bar once Lumos is open, so a server that hands out spells opens `Spell_Lumos` too.
 
+`Spells.setCurrentLoadout(index)` selects one of the four spell sets, 0 to 3, as the player's set keys do: the HUD switches to it, casting follows, and `spellLoadoutChanged` fires. It switches silently, without the game's swap sound, and still works while `Spells.setLoadoutKeysEnabled(false)` or `Spells.setLoadoutWheelEnabled(false)` holds the player's own switching. It returns `true` once the set is selected, including when it already was, and `false` for an index out of range, a set the player has not unlocked (the game opens one set, plus one for each bonus loadout `Spells.setPolicy` gives) or no player or HUD to switch yet.
+
 To make players earn a spell, run a lesson for it and open the lock when they finish; see [Lessons of your own](#lessons-of-your-own).
 
 ## Casting
 
-A player casts a defined spell like any other, and every player's game shows it with its own parts and numbers. On the caster's client, `spellCast` names it by its id rather than a spell record.
+A player casts a defined spell like any other, and every player's game shows it with its own parts and numbers. On the caster's client, `localSpellCast` names it by its id rather than a spell record.
 
 On the server, `playerSpellCast(player, spell, cast)` fires when a player casts a defined spell. `spell` is its id, and `cast` says where it was aimed:
 
@@ -128,6 +161,9 @@ On the server, `playerSpellCast(player, spell, cast)` fires when a player casts 
 | --- | --- |
 | `aimYaw` | The world yaw the cast was aimed along, in degrees: where the caster's camera pointed, or the caster's facing when their game sent none |
 | `wand` | The caster's wand tip as the cast began, as `{ x, y, z }`. Their position when their game sent none, or one more than 5 m from them |
+| `target` | What the game aimed the cast at, or `null` when nothing. See below |
+
+`target` is `{ kind, id, point }`. `kind` is `"player"`, `"npc"`, `"worldObject"`, `"beast"`, `"character"`, or `"point"` for something no entity owns. `id` is the entity's network id, `null` for a point, and `point` is the entity's position as the server holds it, or the reported point. The server leaves `target` `null` for an entity it doesn't know or one farther than 80 m from the caster. Like `aimYaw`, it is what the caster's game reported, so check it before acting on it.
 
 What a cast does to what it hits comes from its base and parts. Anything more is a script: heal on a cast, summon something, or change its PvP hits in the [policy](/guides/pvp/hits-and-defeat/#the-policy-hook).
 
@@ -229,6 +265,135 @@ Events.on("playerSpellCast", (player, spell, cast) => {
 
 Its icon is a PNG under the resource's `img/`, listed in its manifest's `files`, and the resource has a client script so the icon reaches players.
 
+## Casts on the client
+
+A client script can follow the local player's casts, cast for them, refuse their casts and hold their casting off. All of it runs in the player's own game, so a changed client can ignore it. The server's own view of casts and hits, `playerSpellCast`, `pvpHit` and `npcSpellHit`, stays the check; see [Authority](/guides/core-concepts/authority/).
+
+### Following casts
+
+`localSpellCast(spellPath)` fires as the local player casts a spell. `spellPath` is the spell's record path, or a defined spell's id. Lumos and Disillusionment stay on until they are cast again or something else ends them, and `localSpellStopped(spellPath)` fires as one goes off, with the `spellPath` its `localSpellCast` gave. `spellCast` and `spellStopped` are the older names of the two, raised alongside them with the same arguments.
+
+`localSpellCast` comes from a hook into the game's casting. `LocalPlayer.isSpellHookInstalled()` says whether that hook is live; it is `false` until the game has started its first session.
+
+```js
+// client/main.js
+Events.on("localSpellCast", (spellPath) => console.log(`Cast ${spellPath}`));
+Events.on("localSpellStopped", (spellPath) => console.log(`${spellPath} went off`));
+```
+
+### Casting from a script
+
+`Spells.cast(slot)` taps the spell in one of the four slots of the spell bar, 0 to 3, the way the player's button does. `Spells.castRecord(recordPath, aimMode)` casts a spell whatever the spell bar holds:
+
+- one of the game's player spells, by its record path or a short name such as `"Lumos"` or `"Accio"`;
+- `"Apparition"`, which jumps the player at once to where the camera aims, up to 40 m away, set down on the floor there;
+- `"Nox"`, which puts a lit Lumos out the game's way;
+- a mod's spell record, as a plugin-rooted `Package.Object` path.
+
+A record that a [defined spell](#defining-a-spell) runs is cast as that spell, and other `/Game` paths are refused. On foot, `castRecord` goes through the game's own cast, so the cast gesture plays and fires the spell. On a mount, or with `aimMode` 5, the spell is started directly. `aimMode` 0 uses the spell's own aim, 1 and 2 the game's target tracker, and 5 the camera, for that cast alone.
+
+Both return what became of the request, not of the cast: watch `localSpellCast` to see the spell go off.
+
+| Field | Meaning |
+| --- | --- |
+| `accepted` | Whether the wand took the request |
+| `slot` | The slot asked for, 0 to 3 |
+| `spellName` | The spell in that slot, or `null` when it is empty or can't be read |
+| `reason` | Why the request was refused there and then, or `null` when it was accepted |
+
+```js
+// client/main.js
+Events.on("travel:apparate", () => {
+  const result = Spells.castRecord("Apparition");
+  if (!result.accepted) Game.notify(`You cannot apparate now (${result.reason}).`);
+});
+```
+
+### Refusing casts
+
+`Spells.blockCasts(spells, options)` refuses the local player's casts of the spells you name as the game starts them: the spell does not fire, `localSpellCast` does not run, and `localSpellCastBlocked(spellPath)` fires instead, naming the spell as `localSpellCast` would have. Name each spell by its record's path or object name as `localSpellCast` reports it, or a defined spell by its id, ignoring case. `null`, or nothing, refuses every spell. With `{ fizzle: true }`, each refused cast plays the game's failed cast.
+
+- Each resource holds one block. Calling `blockCasts` again replaces it, and a cast is refused when any resource's block refuses it.
+- `Spells.unblockCasts()` ends your block, and returns `false` when you held none. A block also ends when its resource stops.
+- It takes effect once the local player has spawned.
+- It covers `Spells.cast` and `castRecord` too, which still return `accepted`; watch `localSpellCastBlocked` for those.
+- A toggle already on, such as Lumos, stays on: only new casts are refused. Protego, which the block button starts its own way, may not be covered.
+
+```js
+// client/main.js
+// No magic in the library: every cast fizzles there.
+Events.on("library:enter", () => Spells.blockCasts(null, { fizzle: true }));
+Events.on("library:leave", () => Spells.unblockCasts());
+Events.on("localSpellCastBlocked", () => Game.notify("Magic is not allowed in the library."));
+```
+
+`Spells.fizzle()` plays the game's failed cast by itself: the wand's fail sound, a spark at its tip and the arm's failed-cast pose for 1.7 seconds. It returns `false` without a player or wand, or while a fizzle is still playing.
+
+`Spells.isHeld(slot)` says whether a cast button is held down, as the wand sees it: `true` from a press whose cast went through until its release. A press the game refused, for a cooldown, stopped input or a locked spell, never reads as held. Leave out `slot` for the basic cast, the left click. It is `false` without a wand.
+
+### Holding casting and aiming off
+
+`LocalPlayer.setCastingEnabled(false)` keeps the local player from casting: the cast button and the spell buttons do nothing, with the wand drawn or stowed. It uses the game's own spell lock, the one an [animal form](/guides/players/appearance/#animal-forms) uses. `LocalPlayer.setAimEnabled(false)` keeps them out of aim mode: the aim button does nothing, and an aim already up ends. The two are separate, and Protego has a lock of its own, so neither touches it.
+
+Both work like the [jump, sprint and dodge](/guides/user-interface/keys-and-menus/#jump-sprint-and-dodge) holds: each resource holds each once, the button stays off while any resource holds it, and `true` gives back only your own hold. Holds carry over respawns and travel, and go when the resource stops or reloads and when the player disconnects.
+
+`LocalPlayer.isCastingEnabled()` and `LocalPlayer.isAimEnabled()` return `false` while any resource holds them off. `LocalPlayer.castingState()` and `LocalPlayer.aimState()` also list the resources holding them in `holders`, and say in `locked` whether the game's lock is on right now; the spell lock is also on while the player wears an animal form.
+
+```js
+// client/main.js
+// Wands out for the countdown, but nobody casts or aims until the duel starts.
+Events.on("duel:countdown", () => {
+  LocalPlayer.setCastingEnabled(false);
+  LocalPlayer.setAimEnabled(false);
+});
+
+Events.on("duel:start", () => {
+  LocalPlayer.setCastingEnabled(true);
+  LocalPlayer.setAimEnabled(true);
+});
+```
+
+`setCastingEnabled` turns the buttons off, while `blockCasts` lets the player press and refuses the spells you name as they start.
+
+## Playing the game's abilities
+
+The game animates its characters with Able abilities, such as a cast's gesture or a wave. A defined spell's `cast` part names one, and a script can play one on a player as well. Every ability is named by its class path, ending `_C`, such as `"/Game/Pawn/Student/Abilities/PartialBody/Waving/ABL_Waving.ABL_Waving_C"`, and plays on a channel: `"FullBody"`, or `"PartialBody"`, whose abilities play over walking.
+
+On the server, `player.playAbility(classPath, channel)` plays one on a player through the game's own way of playing abilities, and every other player sees it. The channel is `"FullBody"` by default. An ability with no length of its own holds its channel until `player.cancelAbility(channel)` ends it, on every client; that channel is `"PartialBody"` by default. `playAbility` throws for a path that is not an ability's class path.
+
+```js
+// server/main.js
+const WAVE = "/Game/Pawn/Student/Abilities/PartialBody/Waving/ABL_Waving.ABL_Waving_C";
+
+Events.on("chatCommand", (player, message, command) => {
+  if (command === "wave") player.playAbility(WAVE, "PartialBody");
+});
+```
+
+On a client, `LocalPlayer.playAbility(classPath, channel, suppressIdle)` plays one on the local player and returns a handle: its `id`, its `channel`, its `classPath` and its `status`. Other players see it too, including players who arrive later. The status moves from `"requested"` to `"started"`, then to `"ended"`, `"interrupted"` or `"cancelled"`, or to `"failed"` when the game refused the ability or it never appeared on its channel. A refused play still returns a handle, already failed.
+
+- `abilityStatus(handle)` fires as an ability starts and as it settles, always after `playAbility` has returned. Its `handle.status` is never `"requested"`.
+- `LocalPlayer.abilityStatus(handle)` reads a status now, by handle or id. Finished handles stay readable for a while, and `"unknown"` means the id was never issued or has aged out.
+- A new ability on the same channel takes over, and the old handle reads `"interrupted"`.
+- `LocalPlayer.cancelAbilityHandle(handle)` ends an ability only while it still holds its channel, leaving a newer one alone. It returns whether it cancelled anything.
+- `LocalPlayer.cancelAbility(channel)` ends whatever holds a channel, `"PartialBody"` by default. An ability with no end of its own keeps its channel until you call it.
+
+`suppressIdle` holds off the game's idle animations for as long as the ability runs, so a casual idle cannot cut a partial-body ability short. Meanwhile the player keeps the idle they are in and plays no idle breaks. If they were already lounging in a casual idle, the ability waits for them to come out of it, up to 4.5 seconds.
+
+```js
+// client/main.js
+const WAVE = "/Game/Pawn/Student/Abilities/PartialBody/Waving/ABL_Waving.ABL_Waving_C";
+
+Events.on("greet:wave", () => {
+  const wave = LocalPlayer.playAbility(WAVE, "PartialBody", true);
+  if (wave.status === "failed") Game.notify("You cannot wave right now.");
+});
+
+Events.on("abilityStatus", (handle) => {
+  if (handle.status === "interrupted") console.log(`${handle.classPath} was cut short`);
+});
+```
+
 ## Lessons of your own
 
 The game teaches each spell with a lesson: the player traces the spell's shape while a spark runs along it, and presses the button each checkpoint shows as the spark reaches it. `SpellLearning.start` plays the game's own lessons; see [Spell lessons](/guides/players/progression/#spell-lessons). A client script can also add lessons of its own with `SpellLearning.define(id, lesson)`, and `SpellLearning.start(id)` runs one like a stock lesson. Its `spellLearningFinished` result carries your id as `spell`.
@@ -317,3 +482,4 @@ Events.onClient("lessons:completed", (player, data) => {
 - [Progression](/guides/players/progression/#spells) — the spell policy, spell slots and the game's own lessons.
 - [Hits and defeat](/guides/pvp/hits-and-defeat/) — how a PvP hit lands, what it costs and what the policy can change.
 - [Objects and effects](/guides/world/objects-and-effects/) — the world objects and effects a cast can summon.
+- [Keys and menus](/guides/user-interface/keys-and-menus/#the-players-spells) — the player's spell sets, and the other controls a script can hold off.

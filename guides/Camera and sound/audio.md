@@ -1,6 +1,6 @@
 ---
 title: Audio
-description: Play the game's sounds at a place, on a player or for one player, stop sounds that keep playing, load soundbanks, change the music and mute the game's own dialogue, from the server or a client.
+description: Play the game's sounds at a place, on a player, on a world object or for one player, stop sounds that keep playing, load soundbanks, change the music, and mute the game's own dialogue or any of its sound events, from the server or a client.
 sidebar:
   order: 710
 ---
@@ -13,6 +13,7 @@ Every sound in the game is a Wwise event, named like `cabbage_explosion` or `acc
 | --- | --- |
 | `Audio.playSoundAt(event, x, y, z, options)` | Players within `range` of the point, from that point |
 | `Audio.playSoundOnPlayer(player, event, options)` | Players within `range` of the player, from the player as they move, the player included |
+| `Audio.playSoundOnObject(object, event, options)` | Players who have the [world object](/guides/world/objects-and-effects/) loaded and on screen, from the object as it moves |
 | `Audio.playSoundForPlayer(player, event, options)` | Only that player, at full volume wherever they are |
 | `Audio.playSoundForAll(event, options)` | Every connected player, at full volume wherever they are |
 
@@ -29,6 +30,19 @@ The server sends a sound once, to the players in range as it starts. A player wh
 
 `Audio.playSoundOnPlayer` reaches only players who share that player's [virtual world](/guides/core-concepts/virtual-worlds/) and map. `Audio.playSoundAt` reaches players in any world unless you give it a `virtualWorld`, a `map` (an [`areaId`](/guides/core-concepts/virtual-worlds/#worlds-and-maps)) or both; the one you leave out is world 0 or Overland. Then only players in that world of that map hear it, and a `range` of 0 reaches every one of them.
 
+### On a world object
+
+`Audio.playSoundOnObject(object, event, options)` plays a sound that rides a world object, given as the object or its network id, and moves with it on every client. It stops when the object is destroyed or streams out for that player. By default it plays from the object's root, or from the `Head` bone of a skeletal mesh that has one; `socket` names a mesh socket of up to 64 characters to play it from instead, and a socket the mesh lacks falls back to the default. It takes `bank`, `duration` and `stopEvent` as the other calls do, and returns a sound id, or 0 when the object is gone, the event name is empty or the socket name is too long.
+
+```js
+// server/main.js
+function burstCart(cart) {
+  return Audio.playSoundOnObject(cart, "cabbage_explosion");
+}
+```
+
+Only players who have the object streamed in and on screen when the sound starts hear it; one who streams it in later does not. A sound that belongs to the object for its whole life goes in the `sound` option of `WorldObject.create` instead.
+
 ## Sounds that keep playing
 
 Some events play once and end, and others, such as loops and charging spells, keep playing until something stops them. `Audio.stopEventFor(event)` returns the name of the event that stops one, or an empty string for a sound that ends by itself.
@@ -42,7 +56,7 @@ function castEffect(player) {
 }
 ```
 
-On the server, `Audio.stopAllSounds()` stops every sound on every client, the game's own music and ambience included, for when a sound keeps playing and nobody has its id. A client's `Audio.stopAll()` does the same for that player.
+On the server, `Audio.stopAll()` stops every sound on every client, the game's own music and ambience included, for when a sound keeps playing and nobody has its id. A client's `Audio.stopAll()` does the same for that player.
 
 ## Playing sounds on the client
 
@@ -70,6 +84,8 @@ Wwise keeps events in soundbanks, and the game loads its banks as players move a
 
 `Audio.loadBank(name)` and `Audio.unloadBank(name)` load and unload a bank, on every client from the server or on one client from a client script. A bank of your own is a `.bnk` file that must be in the game's `Phoenix/Content/WwiseAudio/Windows/` folder on each player's machine.
 
+In a client script, `Audio.isBankLoaded(name)` tells you whether that client loaded a bank itself. The game loads and unloads its own banks with the area and reports none of them, so `false` does not mean an event cannot play.
+
 ## Music
 
 `Audio.setMusic(event, priority)` puts a track on the game's music stack, at `priority` 5 by default, which plays over the game's own score. `Audio.clearMusic(event)` takes it off, and whatever was underneath plays again. Only events that start a track work: most of the game's music events only switch the score between moods. A name you have cleared cannot be used again in the same session.
@@ -77,6 +93,19 @@ Wwise keeps events in soundbanks, and the game loads its banks as players move a
 `Audio.setState(group, state)` and `Audio.setRTPC(name, value)` set Wwise states and parameters for the whole sound engine, mostly useful with soundbanks of your own.
 
 Music, states, parameters and loaded banks are sent from the server once, to the players connected at the time, so set them again for players who join later.
+
+## Muting sound events
+
+`Audio.setMutedEvents(events)` on the server makes every client refuse to play the events you list, by name: the game's own posts of them and those of the `Audio` play calls alike, and what they are already playing fades out. It is for the game's own sounds that nothing else reaches, such as the castle's ambience bed, `amb_2d_hogwarts_lerp_location_loop_start`, which carries the Great Hall's chatter at mealtimes:
+
+```js
+// server/main.js
+Audio.setMutedEvents(["amb_2d_hogwarts_lerp_location_loop_start"]);
+```
+
+Each call replaces the whole list, and an empty array lets every event play again. It takes at most 64 events, and returns the list as it applied it: lowercased, without duplicates, in the order you gave. It throws a `TypeError` for anything but an array of non-empty strings and a `RangeError` past 64 events, and the list stays as it was. `Audio.mutedEvents` reads it back. Players who join later get the list too.
+
+Unmuting an event plays it again on whatever it was playing on when you muted it, but a post the game made while it was muted stays refused.
 
 ## The game's own dialogue
 

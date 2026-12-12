@@ -202,6 +202,14 @@ Spell Knowledge I to III (`GEN_SpellLoadouts_1` to `GEN_SpellLoadouts_3`) add sp
 - The ids are not the names in the talent menu, and a few mislead. `INF_Swift` is Human Demiguise, which lets a player sprint while Disillusioned. The dodge vanish named Swift is `Talent_Core_DodgeFast`. Look a talent up by its name in the lists below.
 - Some work only in places. Swift does nothing inside Hogwarts castle.
 - A talent works through a gameplay tag on the player. `Talents.abilityTags()` lists the tags and `Talents.hasAbilityTag(tag)` tests one; the tags a grant adds are that talent's. Tag names don't follow the ids: `Talent_Core_DodgeFast` adds `RPGAbility.Talent.Core.Talent_Core_DodgeFast` and `INF_Swift` adds `RPGAbility.INF.Swift`.
+- A talent the player has can still miss its tag. `Talents.addAbility(abilityName)` pushes the talent's ability onto the player directly, by its ability id, such as `Talent_Core_DodgeFast`, to repair it.
+
+```js
+// client/main.js
+if (Talents.has("Talent_Core_DodgeFast") && !Talents.hasAbilityTag("RPGAbility.Talent.Core.Talent_Core_DodgeFast")) {
+  Talents.addAbility("Talent_Core_DodgeFast");
+}
+```
 
 ## Every talent
 

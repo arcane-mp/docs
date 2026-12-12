@@ -62,6 +62,10 @@ A resource is packaged into an encrypted container and delivered to each connect
 
 If a resource declares no `files`, the packager falls back to scanning the directories holding your client scripts and warns in the server log. That fallback cannot tell a server bundle from a client one, so declare `files` on anything that ships assets.
 
+### Unreal content
+
+A resource can bring its own Unreal content. Put cooked `.pak` files in the resource's `paks` folder and they reach each player when they join, with no game restart and no CurseForge install. A pak stays mounted until the player's game exits, so it is still mounted when they leave your server.
+
 ### Load order
 
 Resources are started in dependency order: the server topologically sorts them over `resourceDependencies`, so a library always starts before the resources that consume it. A missing required dependency is reported, a dependency cycle aborts the start, and a dependency marked `"optional": true` is skipped with a warning when it is absent.
@@ -94,7 +98,7 @@ Events.on("resourceStart", (resourceName) => {
   World.setWeather("Snow_01");
 });
 
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   console.log(`${player.nickname} connected (ping ${player.ping}ms)`);
   player.sendChat(`Welcome to the castle, ${player.nickname}!`);
 });
@@ -119,6 +123,16 @@ Events.on("mygm:announce", (payload) => {
 ```
 
 Keep authoritative decisions on the server and let the client draw the result. See [Events](/guides/core-concepts/events/) for the full client/server bridge and the trust boundary that comes with it.
+
+## Code for both sides
+
+A script listed under `sharedScripts` runs on the server and on every client. The `ExecutionEnvironment` global tells it where it is running: `isServer` is `true` on the server and `isClient` in a client. It also carries `frameworkVersion`, the framework's release version, and `modVersion`, the mod's version, an empty string when it is not set.
+
+```js
+// shared/log.js
+const side = ExecutionEnvironment.isServer ? "server" : "client";
+console.log(`running on the ${side}, framework ${ExecutionEnvironment.frameworkVersion}`);
+```
 
 ## Sharing code between resources
 
@@ -158,7 +172,7 @@ Reading an export from a resource you have not declared as a dependency produces
 
 ## Cleaning up
 
-When a resource stops, the runtime releases what it held: its event subscriptions, timers and exports, and the native UI holds it was keeping (the Field Guide, action screen, and tool wheel). The entities its scripts created — NPCs, beasts, world objects, effects, characters — are destroyed, whether the resource was stopped or stopped because of an error.
+When a resource stops, the runtime releases what it held: its event subscriptions, timers and exports, and the native UI holds it was keeping (the Field Guide, action screen, and tool wheel, and keys it took from the game), along with its keybinds and emote-wheel slots. The entities its scripts created — NPCs, beasts, world objects, effects, characters — are destroyed, whether the resource was stopped or stopped because of an error.
 
 `resourceStop` is for what the runtime cannot do for you, such as saving state or telling players. It is dispatched while the resource is stopping, before its timers, exports, and event handlers are cleaned up, so its handles are still usable inside it:
 

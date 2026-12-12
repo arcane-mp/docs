@@ -84,7 +84,7 @@ Client scripts see the chat from the other side:
 - The `chatMessage` client event receives each line the server sends, as `{ author, text, color }`.
 - The `chatSend` event fires with the text when the local player submits a line. A handler that returns `false` synchronously keeps the line from being sent; a returned promise cannot.
 - `Chat.send(text)` sends a line to the server without raising `chatSend`.
-- `Chat.open()`, `Chat.close()` and `Chat.isOpen()` control the input field, and `Chat.setUIVisible(false)` hides the whole overlay for the rest of the session, for a resource that draws its own chat.
+- `Chat.open()`, `Chat.close()` and `Chat.isOpen()` control the input field, and `Chat.setUIVisible(false)` hides the whole overlay for the rest of the session, for a resource that draws its own chat. Hidden, the overlay no longer opens on its key either, and it shows again after a disconnect. `Chat.isUIVisible()` says whether the overlay is shown.
 
 ```js
 // client/main.js

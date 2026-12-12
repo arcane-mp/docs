@@ -1,21 +1,20 @@
 ---
 title: Encounter policy
-description: Decide whether Overland's enemy camps and roaming encounters are switched off, spawned by each player's game, or run by the server for everyone.
+description: Decide whether Overland's enemy camps and roaming encounters are switched off or run by the server for everyone.
 sidebar:
   order: 450
 ---
 
-Overland is full of enemy camps, roaming encounters and wild creatures. In single player the game spawns them as the player explores. In multiplayer, the encounter policy decides who spawns them. Enemies that belong to a mission always come from each player's own game, whatever the policy.
+Overland is full of enemy camps and roaming encounters. In single player the game spawns them as the player explores. In multiplayer, the encounter policy decides whether anyone does. No player's game spawns enemies of its own under either policy: the game's quest fights, dungeon waves and its other world events are off as well.
 
 ## Choosing a policy
 
 `World.setEncounterPolicy(policy)` on the server sets the policy for every player, and `World.encounterPolicy` reads it back:
 
-| Policy | Camps and roaming encounters | Wild creatures |
-| --- | --- | --- |
-| `"suppressed"`, the default | None | None |
-| `"native"` | Each player's game spawns its own: players see different enemies in the same place | Each player's game spawns its own |
-| `"server"` | The server spawns [camps](/guides/encounters/camps/) and [world events](/guides/encounters/world-events/) as NPCs that every player meets | None |
+| Policy | Camps and roaming encounters |
+| --- | --- |
+| `"suppressed"`, the default | None: the game's enemy spawners stay off on every player's game |
+| `"server"` | The spawners stay off, and the server spawns [camps](/guides/encounters/camps/) and [world events](/guides/encounters/world-events/) as NPCs that every player meets |
 
 ```js
 // server/main.js
@@ -24,7 +23,7 @@ World.setEncounterPolicy("server");
 
 `setEncounterPolicy` returns `false` for any other value.
 
-The policy belongs to the server, not to your resource: it stays when your resource stops, and any resource can change it. On a client, `World.encounterPolicy()` returns `true` while the player's game is not spawning its own encounters, under `"suppressed"` and `"server"` alike.
+The policy belongs to the server, not to your resource: it stays when your resource stops, and any resource can change it.
 
 ## Running encounters on the server
 

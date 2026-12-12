@@ -1,13 +1,13 @@
 ---
 title: Gates
-description: Open, close and lock the game's portcullises, the Astronomy rune gate, goblin camp gates and crawl grates, for everyone or for one player.
+description: Open, close and lock the game's portcullises, the Astronomy rune gate, goblin camp gates, crawl grates and Arithmancy doors, for everyone or for one player, and hear when a player solves an Arithmancy door.
 sidebar:
   order: 525
 ---
 
-Besides its doors, the game has gates: portcullises, a rune-puzzle gate, goblin camp gates and the grates over goblin crawl spaces. Gates are not doors. Each kind is its own actor, so no `Doors` call reaches a gate and no `Gates` call reaches a door. The server can hold a gate's state for everyone, and a client script can change gates for its own player.
+Besides its doors, the game has gates: portcullises, a rune-puzzle gate, goblin camp gates, the grates over goblin crawl spaces and the Arithmancy doors. Gates are not doors. Each kind is its own actor, so no `Doors` call reaches a gate and no `Gates` call reaches a door. The server can hold a gate's state for everyone, and a client script can change gates for its own player.
 
-## The four kinds
+## The five kinds
 
 | `kind` | Gates | Opens | Closes | Locks |
 | --- | --- | --- | --- | --- |
@@ -15,10 +15,12 @@ Besides its doors, the game has gates: portcullises, a rune-puzzle gate, goblin 
 | `runeGate` | The rune gate from the Astronomy Class quest, `BP_ZZS_TundraGate_2` | Yes, skipping its puzzle | Yes | No |
 | `swingGate` | Goblin camp gates | Yes | Yes | No |
 | `crawlGrate` | Breakable grates over goblin crawl spaces | Yes, by breaking it | No | No |
+| `arithmancyDoor` | The Arithmancy puzzle doors | Yes | No | No |
 
 - An unlocked portcullis stays down, rises as a player walks up to it and lowers a second after the last one leaves. An open one stays raised.
 - The rune gate lets players through about 7 seconds after it starts to open.
 - Opening a crawl grate breaks it, which cannot be undone.
+- An Arithmancy door stays open once solved. See [When a player solves an Arithmancy door](#when-a-player-solves-an-arithmancy-door).
 
 ## Finding a gate
 
@@ -40,12 +42,12 @@ Events.on("resourceStart", (resourceName) => {
 | --- | --- |
 | `name` | The actor name. Several placements can share one. |
 | `path` | The full path name, which belongs to one placement |
-| `kind` | One of the four kinds above |
+| `kind` | One of the five kinds above |
 | `dist`, `bearing` | Centimetres from the player, -1 when unknown, and degrees off the player's facing, 999 when unknown |
 | `x`, `y`, `z` | World position, left out when the gate could not be located |
 | `isOpen` | Open or opening. The rune gate reads `true` once it no longer blocks the way. |
 | `isLocked` | The portcullis lock, or `null` for a kind without one |
-| `canClose` | Whether it can be closed. `false` for a crawl grate. |
+| `canClose` | Whether it can be closed. `false` for a crawl grate and an Arithmancy door. |
 | `canLock` | Whether it can be locked. `true` only for a portcullis. |
 | `lift` | How far open, from 0 to 1, or `null` where that cannot be measured |
 | `hasBeenOpened`, `useSchedule`, `wantsToOpen` | Portcullis only: whether walking up to it raises it, whether the clock still moves it, and whether it stays raised after players walk through |
@@ -65,9 +67,9 @@ Gates.set("BP_HW_ClocktowerPortcullis2", { locked: true, open: null });
 | Field | `true` | `false` | `null` |
 | --- | --- | --- | --- |
 | `locked` | Held locked and closed. A kind without a lock is held closed instead. | Held unlocked | Left to each player's save and gate policy |
-| `open` | Held open | Held closed. A crawl grate cannot close. | Left to each player's game |
+| `open` | Held open | Held closed. A crawl grate or an Arithmancy door cannot close. | Left to each player's game |
 
-As with `Doors.set`, a field you leave out keeps whatever the server already holds for it at runtime, but the current type declarations ask for both fields, so pass `null` for the one you mean to leave to the game.
+As with `Doors.set`, a field you leave out keeps whatever the server already holds for it, and `null` releases it to the game.
 
 Each player's game applies the held state when it arrives and again whenever a matching gate streams in, whatever that player's save or gate policy says.
 
@@ -76,6 +78,20 @@ Each player's game applies the held state when it arrives and again whenever a m
 - `Gates.get(selector)` returns the state held under a selector, and `Gates.list()` every held state.
 - `Gates.clear(selector)` releases a selector, and `Gates.clearAll()` releases them all, other resources' included. A released gate keeps its current state until it streams in again.
 - A selector left holding nothing, with both fields `null`, is released. A malformed selector or a field that is not a boolean or `null` throws a `TypeError`.
+
+## When a player solves an Arithmancy door
+
+When a player solves an Arithmancy door in their own game and it swings open there, the server raises `gateSolved` with the player and the gate: its `name`, the actor name, which may match several placements, and its `path`, which matches this placement alone. Nobody else's door opens. Hold it open by its path to share it:
+
+```js
+// server/main.js
+Events.on("gateSolved", (player, gate) => {
+  Gates.set(gate.path, { locked: null, open: true });
+  Chat.sendToAll(`${player.nickname} solved an Arithmancy door.`);
+});
+```
+
+The player's game reports the solve, so a modified client can claim one. Treat it as a claim, as [Authority](/guides/core-concepts/authority/) explains.
 
 ## On the client
 
@@ -117,7 +133,7 @@ Gates.setPolicy({
 | `lockGates` | Gates to close and lock. This beats any unlock or open in the policy. A kind without a lock is closed instead, until the player opens it their own way. |
 | `freezeSchedule` | Take every portcullis off the clock |
 
-Each call replaces the policy before it and returns how many loaded gates it checked. `Gates.policy()` returns the policy last set, with `true` spelled out as all four kinds and every list present. `Gates.held()` lists the gate states the server holds, as this client received them.
+Each call replaces the policy before it and returns how many loaded gates it checked. `Gates.policy()` returns the policy last set, with `true` spelled out as all five kinds and every list present. `Gates.held()` lists the gate states the server holds, as this client received them.
 
 Each field the server holds overrides the policy for that gate. A lock still beats an open, so a gate the policy locks stays shut while the server only holds it open. Hold it `{ locked: false, open: true }` to open it for everyone.
 
@@ -149,7 +165,7 @@ Staff list the gates near them with `/doors gates [radius]`, hold one for everyo
 - **The Clocktower gate is three actors:** `BP_HW_ClocktowerPortcullis_2`, the one players walk through, plus the distant copies `BP_HW_ClocktowerPortcullis2` and `BP_HW_ClocktowerPortcullis_LOD2`. A rule or selector that names it must list all three, or use `"*"` with `kind: "portcullis"`.
 - **Scope wide opens with `kind`.** `openAll: true`, or an `open: true` rule on `"*"` without a `kind`, breaks every crawl grate and skips the rune gate's puzzle.
 - **Freeze portcullis schedules.** Most portcullises rise at 06:00 and lower at 20:00 on each player's own game clock, which the server's [shared clock](/guides/world/time-and-weather/#the-clock-and-calendar) does not drive, so two players can see the same gate in different places. Set `freezeSchedule: true` in the policy, or `hmp-doors`' `gateSchedule` to `"freeze"`.
-- **A gate a player opens their own way is not shared.** Solving the rune gate's puzzle, breaking a grate with a spell or opening a camp gate with Interact changes it in that player's game only, and the server is not told. Hold the gate open with `Gates.set` when everyone should find it open.
+- **A gate a player opens their own way is not shared.** Solving the rune gate's puzzle, breaking a grate with a spell or opening a camp gate with Interact changes it in that player's game only, and the server is not told. Hold the gate open with `Gates.set` when everyone should find it open. An Arithmancy door is the exception that tells the server, through [`gateSolved`](#when-a-player-solves-an-arithmancy-door), but it still opens for that player alone.
 
 ## Where to go next
 

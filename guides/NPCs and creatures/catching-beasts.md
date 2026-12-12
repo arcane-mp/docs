@@ -44,7 +44,7 @@ A catch reaches the server twice. Both events run synchronously, so a handler th
 1. The Nab-Sack starts drawing in the beast, and `beastCaptureStart(beast, player)` fires. Refuse it and the Nab-Sack lets go.
 2. The Nab-Sack finishes, and the player's game holds the catch until the server answers. The server checks that the beast is still there, within 25 m, in a [virtual world](/guides/core-concepts/virtual-worlds/) the player can see, catchable for them, not caged and not already being caught by someone else. Then `beastCaptureRequest(beast, player)` fires. Refuse it and the beast stays in the world.
 
-Once a catch is approved, the beast leaves every player's world, the server destroys it, and `beastCaptured(player, captured)` fires with the new bag entry. When two players catch the same beast, the first catch approved wins.
+Once a catch is approved, the beast leaves every player's world: other players see it shrink into the catcher's bag. The server destroys it, and `beastCaptured(player, captured)` fires with the new bag entry. When two players catch the same beast, the first catch approved wins.
 
 ```js
 // server/main.js
@@ -89,7 +89,7 @@ function keepBag(player) {
 Events.on("beastCaptured", (player) => keepBag(player));
 Events.on("beastReleased", (player) => keepBag(player));
 
-Events.on("playerConnect", async (player) => {
+Events.on("playerConnected", async (player) => {
   const saved = await loadBag(player);
   if (!saved || !player.connected) return;
   for (const beast of saved) Beast.giveCaptured(player, beast);
@@ -98,7 +98,7 @@ Events.on("playerConnect", async (player) => {
 
 `saveBag` and `loadBag` stand for your own store, such as the database behind [Persisting state](/guides/getting-started/first-resource/#persisting-state). Call `keepBag` after your own `giveCaptured` and `takeCaptured` calls too.
 
-A Room of Requirement's editors also move beasts between their bag and the room's vivariums with the game's beast screens: a release into a vivarium takes a beast out of the bag, and a take puts one in. These raise `vivariumMove` rather than `beastReleased` or `beastCaptured`, so save the bag after them as well, as [Vivarium beasts](/guides/room-of-requirement/vivariums/#beasts-and-the-bag) shows.
+A Room of Requirement's editors also move beasts between their bag and the room's vivariums with the game's beast screens: a release into a vivarium takes a beast out of the bag, and a take puts one in. These raise `vivariumMoveRequest` rather than `beastReleased` or `beastCaptured`, so save the bag after them as well, as [Vivarium beasts](/guides/room-of-requirement/vivariums/#beasts-and-the-bag) shows.
 
 ## Releasing beasts
 

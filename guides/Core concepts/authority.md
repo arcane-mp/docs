@@ -23,7 +23,7 @@ The server's word is final for:
 
 Each player's client runs that player's own character: movement, animation, spells and menus. It sends the server its position and the results of what its player does.
 
-Part of the world runs on clients too. An NPC's or beast's AI runs on one nearby player's client, its owner, named by `npc.ownerId` (0 when no client is running it). The server picks the owner and hands the NPC to another player as people come and go. The owner's client reports where the NPC is and what it is doing, so a player can influence the NPCs their own client runs.
+Part of the world runs on clients too. An NPC's or beast's AI runs on one nearby player's client, its owner, named by `npc.ownerId` (0 when no client is running it). The server picks the owner and hands the NPC to another player as people come and go, unless a script names the owner with `setOwner`, as [Choosing the owner](/guides/pve/fighting-npcs/#choosing-the-owner) describes. The owner's client reports where the NPC is and what it is doing, so a player can influence the NPCs their own client runs.
 
 ## What clients report
 
@@ -32,8 +32,9 @@ Everything a client sends is a claim about its own game, and a modified client c
 | Input | What to know |
 | --- | --- |
 | `Events.onClient` payloads | Any shape and size, as often as the client likes. |
-| `playerDied`, `playerDowned`, `playerDownedEnd` | Sent over a dedicated channel that `Events.emitServer` cannot fake, but the client still decides when to send them. |
-| `npcDamaged` | Clamped and rate-capped by the server, but reported by the attacker's client. |
+| `playerDied`, `playerDowned`, `playerDownedEnded` | Sent over a dedicated channel that `Events.emitServer` cannot fake, but the client still decides when to send them. |
+| `npcDamaged` | Clamped and rate-capped by the server, but reported by a client. |
+| `playerDamaged`, `npcSpellHit`, and `playerDied`'s `killerNpcId` | A client's account of a fight with a server NPC. |
 | `playerInventoryChanged`, `playerInventoryNativeDelta` | The client's account of its game's inventory. Adopt a delta with `player.inventory.adoptNative()` only for items on an allowlist. |
 | `playerLocationChanged`, teleport and fast-travel completions | The client's account of where it is and how a request went. |
 | `playerFastTravelUnlocked` | The client's account of a Floo flame it lit. Save it, but check it before rewarding it. |
@@ -89,7 +90,7 @@ Events.onClient("shop:buy", (player, payload) => {
   player.inventory.give(payload.itemId, payload.count);
 });
 
-Events.on("playerDisconnect", (player) => lastPurchase.delete(player.id));
+Events.on("playerDisconnected", (player) => lastPurchase.delete(player.id));
 ```
 
 ## Knowing who a player is

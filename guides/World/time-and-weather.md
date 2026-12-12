@@ -106,7 +106,7 @@ A change unfurls the new house's banners in place, with the game's own reveal. E
 
 ```js
 // server/main.js
-Events.on("housePointsChange", (house, points, previous) => {
+Events.on("housePointsChanged", (house, points, previous) => {
   // The first house to reach 500 points wins the cup.
   if (previous < 500 && points >= 500 && World.greatHallBanners === "game") {
     World.setGreatHallBanners(house);
@@ -118,6 +118,8 @@ Events.on("housePointsChange", (house, points, previous) => {
 ## Reacting to changes
 
 `World.revision` increases whenever the world state changes, for a resource that wants to notice another resource's changes. The setters change the state at once, and players' games follow within moments.
+
+`World.getPlayerCount()` returns how many players are connected, more cheaply than `PlayerManager.getAll().length`.
 
 ## On the client
 
@@ -154,3 +156,4 @@ Fields you leave out follow the server, and the date always does. Setting or cle
 
 - [State bags](/guides/core-concepts/state-bags/#world-state) for your own server-wide values, on `World.state`.
 - [Loot](/guides/world/loot/) for switching off the game's own loot, or running its moonstone deposits and foragables from the server.
+- [Houses and common rooms](/guides/world/houses-and-common-rooms/) for house points, the common-room entrances and the dueling table, which the server holds the same way.

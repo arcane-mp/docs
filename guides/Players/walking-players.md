@@ -1,6 +1,6 @@
 ---
 title: Walking and seating players
-description: Walk a player to a point or after another player from the server, seat them exactly on furniture from a client script, and land a scripted flight without a deadly fall.
+description: Walk a player to a point or after another player from the server, crouch them or drop them limp, seat them exactly on furniture from a client script, land a scripted flight without a deadly fall, follow the local player's jumps, landings, dodges and sprints, and know when a player is back on their feet.
 sidebar:
   order: 307
 ---
@@ -109,11 +109,30 @@ With `lockInput`, the default, the player's own movement, casting and other cont
 
 A walk's hold on the player's input sits beside the holds client scripts take with [`LocalPlayer.stopPlayerInput()`](/guides/user-interface/keys-and-menus/#locking-the-controls), and input stays stopped while anything holds it. So the end of a walk never frees a player a client script still holds, and a script's `restorePlayerInput()` returns `false` while a walk still holds them.
 
+## Crouching and lying limp
+
+`player.setCrouching(true)` crouches a player through the game's own crouch, the one its crawl spaces use, and `setCrouching(false)` lets them stand. They keep moving, at the crouched walk, and every other player sees it. The crouch holds across respawns and map loads until you release it or the player disconnects. Their client does not crouch them while they swim or ride, and crouches them once it can. A crawl space the player is in keeps them down after a release.
+
+`player.setRagdoll(true)` drops a player limp into the game's ragdoll where they stand and keeps them down, and `setRagdoll(false)` lets them back up. Either takes a few seconds. Meanwhile they cannot move or cast. Other players see the body collapse and lie still, not the physics. Their client refuses it without a body, while they are dead or while they ride, and drops the hold when they die, respawn or change map.
+
+```js
+// server/main.js
+// Knocks a player out for five seconds.
+function stun(player) {
+  player.setRagdoll(true);
+  setTimeout(() => {
+    if (player.connected) player.setRagdoll(false);
+  }, 5000);
+}
+```
+
+`player.isCrouching()` and `player.isRagdoll()` read what the player's client last reported, so they follow once it has applied the change. Each also counts what the game does by itself: a crawl space crouches a player, and the game can knock a player down into a ragdoll while they are alive.
+
 ## Seating the player
 
 A seated body overlaps its seat, and the other ways of placing a player resolve that overlap: `LocalPlayer.setPosition` and `player.teleport` push them clear of it. `LocalPlayer.anchor(at)` puts the local player exactly on a point and holds them there, with no gravity and nothing pushing them out, while their collision stays on.
 
-`at` is the sit point at floor level, as `x`, `y` and `z`. The height of the body is added for you, so a resized character sits right. `yaw` is the way to face, by default the way they face now, and `camera: true` turns the camera with them. Calling `anchor` again seats them somewhere else. It returns `false` with no character, or while the player is dead, kneeling, riding, held by the server or mid-teleport.
+`at` is the sit point at floor level, as `x`, `y` and `z`. The height of the body is added for you, so a resized character sits right. `yaw` is the way to face, by default the way they face now, and `camera: true` turns the camera with them. `seated: true` also refuses the player's spells and Protego until the seat ends, as a sitting body casts nothing. Calling `anchor` again seats them somewhere else. It returns `false` with no character, or while the player is dead, kneeling, riding, held by the server or mid-teleport.
 
 On the game's own benches and chairs, the sit point is in front of the seat and the player faces away from it, because the seated clips carry the body back onto the seat. Anchoring at the middle of the seat puts their legs inside the furniture. The station copies of those meshes, under `/Game/Gameplay/Stations/`, mark the point with an `AnimStart` socket.
 
@@ -126,7 +145,7 @@ let seat = null;
 
 // The server sends a bench's sit point and facing, and a spot clear of the table to stand up at.
 Events.on("tavern:sit", (bench) => {
-  if (!LocalPlayer.anchor({ x: bench.x, y: bench.y, z: bench.z, yaw: bench.yaw, camera: true })) return;
+  if (!LocalPlayer.anchor({ x: bench.x, y: bench.y, z: bench.z, yaw: bench.yaw, camera: true, seated: true })) return;
   LocalPlayer.playClip(BENCH_CLIP, { loop: false, hold: true });
   seat = bench;
 });
@@ -145,7 +164,7 @@ Events.on("anchorReleased", () => {
 
 `LocalPlayer.releaseAnchor(exit)` stands the player up at `exit`, a floor-level point with an optional `yaw`, placed clear of anything in the way, so a player seated under a table comes out beside it. Without an `exit` they stand up where they are, and the game pushes them out of whatever they overlap, in whatever direction it picks. It returns `false` when the player was not seated.
 
-`LocalPlayer.getAnchor()` returns the point and `yaw` the player is seated at, or `null`. `LocalPlayer.setRotation(yaw, { camera })` turns the player's body, and walking turns it again as usual; while they are seated it turns the seat. It returns `false` with no character or while they ride something.
+`LocalPlayer.getAnchor()` returns the point and `yaw` the player is seated at, or `null`. `LocalPlayer.setRotation(yaw, { camera })` turns the player's body, and walking turns it again as usual; while they are seated it turns the seat. It returns `false` with no character or while they ride something. `LocalPlayer.getRotation()` reads the body's rotation, as `pitch`, `yaw` and `roll` in degrees, or `null` before the character has spawned.
 
 ### When a seat ends
 
@@ -189,6 +208,70 @@ function stopFlying() {
 ```
 
 `step` stands for your own code that moves the player one step.
+
+## Following the local player's movement
+
+A client script can follow how the local player moves on their own, for a stamina bar, a sound or a tutorial:
+
+| Event | Arguments | Fires |
+| --- | --- | --- |
+| `localJumped` | `({ refused })` | On the frame a jump starts |
+| `localLanded` | `({ fallCm })` | When the player lands after a jump or a fall. `fallCm` is the drop from the highest point, the height the game's fall damage reads |
+| `localDodged` | `({ kind, refused })` | On the frame a dodge starts. `kind` is `"roll"`, `"combat"` for the combat dodge, or `"blink"` for the Swift talent's blink, which follows the roll its held press began |
+| `localSprintChanged` | `(sprinting, refused)` | When `LocalPlayer.isSprinting()` changes |
+
+`refused` is `true` when the player pressed the button while a script holds it off with `setJumpEnabled(false)`, `setDodgeEnabled(false)` or `setSprintEnabled(false)` (see [Jump, sprint and dodge](/guides/user-interface/keys-and-menus/#jump-sprint-and-dodge)), and nothing happened. A refused dodge has the `kind` `"roll"`, and a refused sprint leaves `sprinting` `false`. Jumps, landings and dodges never fire while the player is mounted, on a broom or in an animal form, and a jump or dodge never fires for an ability a script plays. Mounting, a broom or an animal form ends a sprint.
+
+Three calls read the same state at any moment:
+
+- `LocalPlayer.isSprinting()`: sprinting and moving. A sprint held into a wall reads `false`.
+- `LocalPlayer.isInAir()`: off the ground in a jump or a fall.
+- `LocalPlayer.isAiming()`: the aim button is held and the crosshair is up. A lock onto a target alone is not aiming. It is `false` without a character.
+
+`isSprinting` and `isInAir` read `false` while the player is mounted, on a broom or in an animal form.
+
+```js
+// client/main.js
+let stamina = 100;
+
+Events.on("localJumped", ({ refused }) => {
+  if (refused) showHint("Too tired to jump.");
+  else stamina -= 10;
+});
+
+Events.on("localDodged", ({ refused }) => {
+  if (!refused) stamina -= 15;
+});
+
+Events.on("localLanded", ({ fallCm }) => {
+  if (fallCm > 500) Events.emitServer("stats:bigFall", { fallCm });
+});
+
+setInterval(() => {
+  stamina = Math.max(0, Math.min(100, stamina + (LocalPlayer.isSprinting() ? -2 : 1)));
+  const tired = stamina <= 0;
+  LocalPlayer.setSprintEnabled(!tired);
+  LocalPlayer.setJumpEnabled(!tired);
+  LocalPlayer.setDodgeEnabled(!tired);
+}, 100);
+```
+
+`showHint` stands for your own interface.
+
+## Getting back up
+
+`playerDownedEnded(player)` fires on the server when a player recovers from the [near-death kneel](/guides/pvp/hits-and-defeat/) or is back up after a death. On the client, `localDownedEnded({ wasDead })` fires as the local player gets up, with `wasDead` `true` when it was a respawn after a death. Both are reported by the player's client (see [Authority](/guides/core-concepts/authority/)).
+
+They replace `playerDownedEnd` and `localDownedEnd`, which are still raised alongside them with the same arguments. Listen to the new names:
+
+```js
+// server/main.js
+Events.on("playerDownedEnded", (player) => {
+  player.setHealth(Math.round(player.maxHealth / 4));
+});
+```
+
+[Deaths and respawns](/guides/players/join-and-spawn/#deaths-and-respawns) covers what leads up to them.
 
 ## Where to go next
 

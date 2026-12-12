@@ -5,7 +5,7 @@ sidebar:
   order: 220
 ---
 
-Every replicated entity carries a state bag, `entity.state`: a small key/value store that the server writes and that travels with the entity to the clients that can see it. Players, NPCs, beasts, world objects, effects and characters all have one, and `World.state` is a bag for state that belongs to no entity.
+Every replicated entity carries a state bag, `entity.state`, a `StateBag`: a small key/value store that the server writes and that travels with the entity to the clients that can see it. Players, NPCs, beasts, world objects, effects and characters all have one, and `World.state` is a bag for state that belongs to no entity.
 
 Use a state bag for data clients need to show about an entity, such as a player's team, a score or an NPC's label, without sending your own events to every client that might be looking.
 
@@ -15,7 +15,7 @@ Only the server writes. `set` stores a value and returns `true` when it changed,
 
 ```js
 // server/main.js
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   player.state.set("team", "gryffindor");
   player.state.set("score", 0);
 });
@@ -57,7 +57,14 @@ A client that starts seeing an entity, because it came into range or the player 
 
 ## Reading state
 
-Both sides read with `get`, `has`, `keys` and `toObject`. A client cannot write.
+Both sides read with the same `StateBag` members. A client cannot write: its bags have no `set` or `remove`.
+
+| Member | Returns |
+| --- | --- |
+| `get(key)` | The stored value, or `undefined` when the key is not set |
+| `has(key)` | Whether the key is set |
+| `keys()` | Every key set, sorted |
+| `toObject()` | A plain-object copy of every key and value, which does not follow later changes |
 
 ```js
 // client/main.js

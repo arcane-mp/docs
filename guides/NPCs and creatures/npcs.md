@@ -29,13 +29,13 @@ if (grunt) {
 
 It returns the NPC, or `undefined` if it could not be created, and throws for options without a finite `x`, `y` and `z`. The older positional form, `NPC.create(enemyId, x, y, z, disposition, preferredOwnerId)`, is deprecated: it still works, but cannot set a heading.
 
-`setScale` takes effect best right after `create`, before the NPC first reaches anyone. Pass `"visual"` as its second argument to resize only the body and keep native collision.
+`setScale` takes effect best right after `create`, before the NPC first reaches anyone. Pass `"visual"` as its second argument to resize only the body and keep native collision. `npc.scale` and `npc.scaleMode` read back the size and the mode, `"full"` or `"visual"`.
 
 Without a `preferredOwnerId`, NPCs start in [virtual world](/guides/core-concepts/virtual-worlds/#placing-entities) 0. The NPCs a resource creates are destroyed when that resource stops; [camp](/guides/encounters/camps/) and [world event](/guides/encounters/world-events/) enemies, and enemies an NPC summons, belong to no resource.
 
 ## Who runs the AI
 
-An NPC's AI runs on the client of one nearby player, its owner: `npc.ownerId` names them. The server picks the nearest player within about 300 m and lets them go once they are more than 400 m away; with nobody in range the NPC is dormant and `ownerId` is 0. An NPC in a fight keeps its owner for up to 20 seconds even when someone else comes nearer.
+An NPC's AI runs on the client of one nearby player, its owner: `npc.ownerId` names them. The server picks the nearest player within about 300 m and lets them go once they are more than 400 m away; with nobody in range the NPC is dormant and `ownerId` is 0. An NPC in a fight keeps its owner for up to 20 seconds even when someone else comes nearer. To hand an NPC to a player of your choosing, see [Choosing the owner](/guides/pve/fighting-npcs/#choosing-the-owner).
 
 When the owner changes, the new owner takes over the NPC where it stands: its health, its fight, a raised shield and effects that are running all carry over, and so does everything you set on the server.
 
@@ -46,8 +46,8 @@ Some readings come back from the owner's client, about four times a second. `npc
 | Call | Does |
 | --- | --- |
 | `setMaxHealth(amount)` | Holds the NPC's max health, across owner hand-offs and level travel. |
-| `setHealth(amount)` | Sets current health once. Does nothing while the NPC is dormant. |
-| `setDisposition("hostile" \| "friendly")` | Turns the NPC against players, or out of combat. |
+| `setHealth(amount)` | Sets current health once. On a dormant NPC the server keeps it until a player's client takes the NPC over, which spawns it at that health. |
+| `setDisposition("hostile" \| "friendly")` | `"friendly"` puts it on the players' side: it fights wild enemies, and no player can hurt it. `"hostile"` gives it back its class's own side. See [Leaders and teams](/guides/pve/fighting-npcs/#leaders-and-teams). |
 | `setScale(scale, mode)` | Resizes it on every client; `mode` is `"full"` (the default) or `"visual"`. |
 | `forceTarget(playerId, holdSeconds)` | Makes it fight one player, the way the game's taunt does, until you pass `0` or that player dies. |
 | `launch(x, y, z, options)` | Throws it through the air, as a velocity in cm/s added to its own. |
@@ -56,7 +56,7 @@ Some readings come back from the owner's client, about four times a second. `npc
 
 An NPC never gets its health back by itself, and its owner finishes off any NPC at or below 12% of its max health. A `setHealth` that low kills it, and that death counts as the last hit's.
 
-`forceTarget` does nothing on a dormant or dead NPC, and waits while the NPC's AI is paused. When the forced player is more than 55 m from the owner's player, the NPC moves to the forced player's client until the force ends. A force is not cleared when its player disconnects, so release it yourself in `playerDisconnect`. Read `targetPlayerId` to see whether it held.
+`forceTarget` does nothing on a dormant or dead NPC, and waits while the NPC's AI is paused. When the forced player is more than 55 m from the owner's player, the NPC moves to the forced player's client until the force ends. A force is not cleared when its player disconnects, so release it yourself in `playerDisconnected`. Read `targetPlayerId` to see whether it held.
 
 `launch` returns `false` for a dormant NPC; `true` means it was sent. Pass `{ overrideXY: true }` or `{ overrideZ: true }` to replace the NPC's own speed instead of adding to it, and `{ space: "local" }` to launch along its own facing.
 

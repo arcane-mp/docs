@@ -1,6 +1,6 @@
 ---
 title: Physics objects
-description: Make world objects that fall, roll and fly, push and throw them from the server, and let players carry them.
+description: Make world objects that fall, roll and fly, push, spin and throw them from the server, let players carry them, and lead a throw at a moving target.
 sidebar:
   order: 515
 ---
@@ -64,10 +64,11 @@ Events.onClient("dock:cut", (player) => {
 | `object.applyForce(x, y, z, options)` | A push for one physics step |
 | `object.setLinearVelocity`, `object.setAngularVelocity` | Set its speed or spin |
 | `object.applyTorque`, `object.applyAngularImpulse` | Spin it |
+| `object.setAngularVelocityDegrees`, `object.applyTorqueDegrees`, `object.applyAngularImpulseDegrees` | The same, in degrees |
 
-All but `setVelocity` go to the player simulating the object, and return `false` when nobody does; `true` means it was sent. `options` can set `velocityChange: true` to ignore mass, `space: "local"` to push along the object's own axes, and `at` to push at a point rather than its centre.
+The spin calls without `Degrees` take radians, while the rest of the API counts angles in degrees, so the `Degrees` forms save you converting. All but `setVelocity` go to the player simulating the object, and return `false` when nobody does; `true` means it was sent. `options` can set `velocityChange: true` to ignore mass, `space: "local"` to push along the object's own axes, and `at` to push at a point rather than its centre.
 
-`object.getLinearVelocity()` and `object.getAngularVelocity()` read what the simulating player last reported.
+`object.getLinearVelocity()` and `object.getAngularVelocity()` read what the simulating player last reported, the spin in radians a second.
 
 Moving an object by setting `object.position` keeps its speed, so follow it with `setVelocity(0, 0, 0)` to put it down at rest. Physics is unreliable above about 5000 cm/s, so keep throws below that.
 
@@ -96,7 +97,7 @@ Events.onClient("ball:throw", (player, aim) => {
   ball.setVelocity((aim.x / length) * 2500, (aim.y / length) * 2500, (aim.z / length) * 2500);
 });
 
-Events.on("playerDisconnect", (player) => {
+Events.on("playerDisconnected", (player) => {
   if (carrierId !== player.id || !ball) return;
   carrierId = null;
   ball.detach();
@@ -104,6 +105,30 @@ Events.on("playerDisconnect", (player) => {
 ```
 
 Let go of an object when its carrier disconnects: until you do, nobody simulates it.
+
+### Leading a moving target
+
+To throw at something that moves, aim where it will be. On the client, `World.leadVelocity(sx, sy, sz, tx, ty, tz, tvx, tvy, tvz, speed, gravity)` is the game's own ballistic lead solver: from where the throw starts, where the target is, the target's velocity, taken as constant, and a launch speed, it returns the velocity to launch at, as `{ x, y, z, time }`, or `null`. A `time` of 0 means there is no solution. `gravity` can be left out.
+
+The velocity it returns is `sqrt(speed² + |target velocity|²)` long rather than `speed`, a bug the game shipped with, so pass `sqrt(S² - |target velocity|²)` to launch at exactly `S`. This aims the throw above, at 2500 cm/s, at a target moving at `velocity`:
+
+```js
+// client/main.js
+function aimAt(from, target, velocity) {
+  const SPEED = 2500;
+  const moving = velocity.x ** 2 + velocity.y ** 2 + velocity.z ** 2;
+  if (moving >= SPEED ** 2) return;
+  const lead = World.leadVelocity(
+    from.x, from.y, from.z,
+    target.x, target.y, target.z,
+    velocity.x, velocity.y, velocity.z,
+    Math.sqrt(SPEED ** 2 - moving),
+  );
+  if (lead && "time" in lead && lead.time !== 0) Events.emitServer("ball:throw", lead);
+}
+```
+
+The server's `ball:throw` handler above throws along that direction at the same 2500 cm/s.
 
 ## Noticing what happens
 
