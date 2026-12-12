@@ -1,6 +1,6 @@
 ---
 title: HUD, prompts and nametags
-description: Hide parts of the game's HUD, float an interaction prompt over the world, and set the names, colours and lines over players' heads.
+description: Hide parts of the game's HUD, float an interaction prompt at a place in the world or over an entity, and set the names, colours and lines over players' heads.
 sidebar:
   order: 610
 ---
@@ -53,6 +53,23 @@ Key.bind("f", () => {
 ```
 
 The server receives `shop:open` as a request from the client, so check there that the player really stands at the counter before opening anything. [Authority](/guides/core-concepts/authority/) covers handling what a client sends.
+
+### Over an entity
+
+`Hud.showPromptOn(kind, id, key, label, heightCm)` hangs the prompt over an entity's body instead and follows it every frame. `kind` is `"player"`, `"npc"`, `"beast"`, `"worldObject"` or `"character"`, and `id` is the entity's id. The prompt sits `heightCm` above the body's origin, 110 by default. It is the same single prompt, so it replaces any prompt shown, and `Hud.hidePrompt()` takes it away.
+
+`showPromptOn` returns `false` when there is no entity of that kind with that id here now. Once the entity has no body on this client, because it streamed out or was destroyed, the prompt hides itself.
+
+```js
+// client/main.js
+// The server tells the player which shopkeeper they stand next to, or null.
+Events.on("shop:keeper", (payload) => {
+  if (!payload) return Hud.hidePrompt();
+  Hud.showPromptOn("npc", payload.npcId, Key.getLabel("f"), "Talk to the shopkeeper", 200);
+});
+```
+
+Both prompt calls take a font as their last argument, a family registered with `Fonts.register`, for text in a script the UI font lacks. Without it, or while it has not loaded, the prompt uses the UI font. `Hud.showPrompt` also takes the position as one `{ x, y, z }` object in place of `x, y, z`, and the font then comes fourth.
 
 ## Nametags
 
