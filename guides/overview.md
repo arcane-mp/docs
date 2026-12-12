@@ -37,6 +37,7 @@ Use the navigation to browse the globals available to the selected environment. 
 - [Appearance](/guides/players/appearance/) — saving and restoring looks, the character creator, clothes, house, size, disguises, animal forms and flying them, props and player collision.
 - [Activities](/guides/players/activities/) — the game's own animated activities, from flying a Magic Kite Battle kite to opening a Howler, from the server or a client script.
 - [Progression](/guides/players/progression/) — levels and experience, which spells players can cast, talents, and every talent in the game.
+- [Game progress](/guides/players/game-progress/) — the puzzles, story beats, Merlin trial beacons and map discovery a player's game keeps, read and given back by the server.
 - [Field Guide progress](/guides/players/field-guide/) — reading a character's collections and challenges, saving and restoring them between visits, and following progress as it is made.
 - [Custom spells](/guides/players/custom-spells/) — spells of your own built on the game's, their casts, how PvP prices them and modded spells, and lessons of your own.
 
@@ -72,9 +73,12 @@ Use the navigation to browse the globals available to the selected environment. 
 - [Crowds](/guides/world/crowds/) — bringing back the game's own students, townsfolk and shopkeepers on a client, keeping chosen NPCs out, and thinning the crowd by area.
 - [Objects and effects](/guides/world/objects-and-effects/) — placing and moving props from the game's meshes and Blueprints, and visual effects that can follow an entity.
 - [Text labels](/guides/world/text-labels/) — text the server floats over a place or an entity for every nearby player: its look, markup, attaching it, and who sees it.
+- [Lights](/guides/world/lights/) — point and spot lights placed by the server, attached to entities, and what they cost.
 - [Physics objects](/guides/world/physics-objects/) — objects that fall, roll and fly, pushing and throwing them, and letting players carry them.
+- [Level objects and Blueprints](/guides/world/level-objects/) — hiding the level's own objects, turning off their prompts, hearing F on them, and Blueprints spawned on one player's game.
 - [Doors](/guides/world/doors/) — holding the game's doors locked or open for everyone, deciding who gets in, and opening other houses' common rooms to a player.
 - [Gates](/guides/world/gates/) — portcullises, the rune gate, goblin camp gates and crawl grates, held for everyone or set for one player.
+- [Houses and common rooms](/guides/world/houses-and-common-rooms/) — house points, common room entrances and dormitories, and the duelling table.
 - [Loot](/guides/world/loot/) — server-owned chests, moonstones and foragables, per-player contents, switching off the game's own loot, and running its deposits and foragables from the server.
 - [Hogwarts Express](/guides/world/hogwarts-express/) — running the train from the server, stopping it at Hogsmeade, its events, and the Foundations timetable.
 - [Line traces](/guides/world/line-traces/) — finding what a line through the world hits first, from a client script.
@@ -94,6 +98,7 @@ Use the navigation to browse the globals available to the selected environment. 
 - [HUD, prompts and nametags](/guides/user-interface/hud-and-nametags/) — hiding the game's HUD, interaction prompts, and what players' nametags show.
 - [Map markers](/guides/user-interface/map-markers/) — markers, search circles and routes on the map, the player's own waypoint, player blips, the game's own map icons, and the minimap.
 - [Keys and menus](/guides/user-interface/keys-and-menus/) — key bindings, locking the controls, jump, sprint, dodge and gravity holds, keeping the game's own menus shut, and following the player's spell sets.
+- [Emote wheel](/guides/user-interface/emote-wheel/) — filling the game's emote wheel with your own emotes and reacting to the player's pick.
 
 **Camera and sound:**
 
@@ -121,7 +126,7 @@ Use the navigation to browse the globals available to the selected environment. 
 ## Server example
 
 ```js
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   player.sendChat(`Welcome to the castle, ${player.nickname}!`);
 
   const npc = NPC.create("Goblin_Grunt", { x: 250, y: 120, z: 0 });
@@ -136,7 +141,7 @@ Events.on("playerConnect", (player) => {
 Server resources load and save inventory however they choose. The framework only owns the connected session shadow and its projection into the native client:
 
 ```js
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   loadInventory(player, (items) => {
     player.inventory.replace(items, (error) => {
       if (error) player.kick(`Inventory sync failed: ${error.code}`);
