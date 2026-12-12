@@ -1,6 +1,6 @@
 ---
 title: Map markers
-description: Put markers, search circles and gold routes on the map and minimap, read the player's own waypoint, choose which players get a blip and in what colour, hide or retitle the game's own map icons, and read what the minimap shows.
+description: Put markers, search circles and gold routes on the map and minimap, read the player's own waypoint, choose which players get a blip and in what colour and size, hide or retitle the game's own map icons, read what the minimap shows, and capture top-down pictures of the world for a map of your own.
 sidebar:
   order: 620
 ---
@@ -21,6 +21,19 @@ Blips.pulseCircle("hunt:area", true);
 ```
 
 `Blips.pulseCircle(key, true)` makes a circle pulse, and `false` fades it in instead. `Blips.inArea(key, x, y, z)` tells you whether a point is inside a circle.
+
+### Beacon settings
+
+Markers and circles are beacons on the game's map, and a few calls set the game's own beacon values on them:
+
+| Call | Does |
+| --- | --- |
+| `Blips.setIcon(icon)` | The beacon icon for blips set from now on; an empty icon lifts it off a live beacon |
+| `Blips.setType(type)` | The game's beacon type for markers set from now on, such as 24 for a find-location beacon |
+| `Blips.setBeaconScale(scale)` | The scale of the live script beacons, which sizes a circle's mission area |
+| `Blips.setState(state)` | The game's beacon state on every script beacon, such as 4 for discovered |
+
+`Blips.setScale` is the old name of `setBeaconScale`.
 
 ### Who owns a blip
 
@@ -127,7 +140,9 @@ Events.on("party:members", (payload) => {
 
 `Blips.trackPlayer(networkId, enabled)` adds or removes one player, and works before that player has spawned. `Blips.trackedPlayers()` lists the network ids that have a blip.
 
-`Blips.setPlayerColor(networkId, r, g, b, a)` colours one player's blip, with components from 0 to 1. Leave out the colour to go back to their house colour. `Blips.setAllPlayerColors(r, g, b, a)` colours every blip, and `Blips.setBlipScale(scale)` sizes them.
+`Blips.setPlayerColor(networkId, r, g, b, a)` colours one player's blip, with components from 0 to 1. Leave out the colour to go back to their house colour. `Blips.setAllPlayerColors(r, g, b, a)` colours every blip, and leaving out its colour goes back to house colours too.
+
+`Blips.setPlayerBlipScale(scale)` sizes player blips, where 1 is about twice the size of the game's own icons; `Blips.setBlipScale` is its old name. `Blips.setHouseTint(enabled)` turns house-coloured player blips on or off, and `Blips.houseTint()` reads it back; it is experimental. While blips are tinted, `Blips.hideBaseIcon(true)` hides the game's underlying beacon from the map.
 
 Hiding a blip hides an icon, not a player: their position still reaches the client. To keep players apart, use [virtual worlds](/guides/core-concepts/virtual-worlds/), and to hide one from everyone, `player.setVisible(false)` on the server, which takes their blip with them.
 
@@ -199,6 +214,42 @@ Events.on("minimapChanged", (state, previous) => {
   if (state.map === "hogwarts" && previous.map !== "hogwarts") Game.notify("Welcome back to the castle.");
 });
 ```
+
+## Pictures of the map
+
+The client's `MapCapture` global takes top-down pictures of the world around a point, as art for a map or minimap of your own. The picture is square and seen straight down, without perspective, and saved as a PNG that stays on the player's machine. Only what is streamed in around the player is in it, so capture near where they stand.
+
+`MapCapture.capture(request)` queues a capture. It renders over the next few frames, so the exposure can settle, and the `mapCaptured` event then reports the result. Every field of the request is optional:
+
+| Field | Meaning |
+| --- | --- |
+| `x`, `y` | The world point at the centre of the picture, the local player's position by default |
+| `z` | The camera's height, 5000 cm above the local player by default |
+| `extent` | How many centimetres of the world the picture spans edge to edge, from 100 to 200000, 10000 by default |
+| `size` | The picture's edge in pixels, from 64 to 4096, 1024 by default |
+| `yaw` | The world direction in degrees the top edge faces. At 0, the default, +X is at the top and +Y on the right |
+| `fog` | Whether to keep height fog and atmosphere, `false` by default because from above they wash the picture out |
+| `name` | The PNG's name, 1 to 64 letters, digits, `_` and `-`, `"map"` by default. A later capture with the same name replaces it |
+
+One capture runs at a time across every resource: `capture` returns `false` while one is in flight, and `MapCapture.busy()` is `true` from a capture that started until its `mapCaptured`. It throws a `TypeError` for a coordinate that is not a finite number or a name with other characters.
+
+`mapCaptured` comes with the result. `ok` tells you whether the PNG was written, and `error` why not. `name` and `bytes` describe the file, and `x`, `y`, `z`, `extent`, `yaw` and `size` say where the picture is, after the limits above were applied.
+
+`MapCapture.lastImage(maxBytes)` returns the last successful capture as a `data:` URI, for a [web view](/guides/user-interface/web-views/) to show. It returns an empty string when there is none or it is larger than `maxBytes`, 8 MiB by default, and a failed capture clears it.
+
+```js
+// client/main.js
+const atlas = Web.createView("fw://resources/atlas/ui/map.html");
+
+Events.on("mapCaptured", (result) => {
+  if (!result.ok) return;
+  Web.emit(atlas, "map:image", { src: MapCapture.lastImage(), x: result.x, y: result.y, extent: result.extent, yaw: result.yaw, size: result.size });
+});
+
+MapCapture.capture({ extent: 20000, size: 2048, name: "village" });
+```
+
+To place things on the picture, a pixel `(px, py)` lies `(0.5 - py / size) * extent` centimetres from the centre along the direction `yaw` faces, and `(px / size - 0.5) * extent` centimetres to its right. At a `yaw` of 0, forward is +X and right is +Y.
 
 ## Where to go next
 
