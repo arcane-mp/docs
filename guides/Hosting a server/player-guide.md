@@ -28,11 +28,11 @@ Each time it starts, the launcher checks its release channel for an update befor
 
 ## Join a server
 
-In the launcher, open **Play** and pick a server from the list, or enter the address the server owner gave you. The client uses port 27015 unless the address ends in `:port`, so add one only when the server owner says the server uses another port. Fill **Password** only if the server has one.
+In the launcher, open **Play** and pick a server from the list, or enter the address the server owner gave you. The list shows each server's own tags and logo, and puts servers with the most stars first, then Plus servers, then those with the most players. The client uses port 27015 unless the address ends in `:port`, so add one only when the server owner says the server uses another port. Fill **Password** only if the server has one.
 
 A server owner can also send you a link such as `arcanemp://play.example.com`. Once you have started the launcher at least once, opening the link connects you straight to that server.
 
-When you join, the server sends you its resources, and the join screen shows how much has downloaded and how fast. You never copy server resources into the client folder yourself. The first join to a server takes longer than later ones.
+When you join, the server sends you its resources, and the join screen shows how much has downloaded and how fast. You never copy server resources into the client folder yourself. The first join to a server takes longer than later ones. When a full server puts you in a queue, the join dialog shows your place in it.
 
 ### Servers that require mods
 
@@ -40,7 +40,7 @@ Some servers require CurseForge mods. Your game installs the ones you are missin
 
 While you play on a server that requires mods, any mod you copied into the game's `Phoenix/Mods` folder by hand is moved to `Phoenix/ArcaneMP-ParkedMods` beside it. Nothing is deleted. A server that requires no mods leaves your mods where they are.
 
-A server can also send its own game content when you join. It loads without a restart and needs no install.
+A server can also send its own game content when you join. It loads without a restart and needs no install, and stays loaded until you quit the game.
 
 Paks you put in the game's `Paks/~mods` or `LogicMods` folders do not load while you play ArcaneMP. Only the game's own paks, CurseForge mods and ArcaneMP's paks do.
 

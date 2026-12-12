@@ -13,7 +13,7 @@ ghcr.io/arcane-mp/arcanemp-server:<version>
 
 The image holds the same native server the release ZIP ships, repackaged on Ubuntu 24.04 for `linux/amd64`. It is not a source build, and like the ZIP it carries **no game-mode resources**. Pulling it needs no login.
 
-Tags are exact release versions with no leading `v`, such as `1.11.0`. There is no `latest`, `stable` or `testing` tag, because the server must match the release your players run: a mismatched client is rejected before it loads in. Changing the tag is how you update.
+Tags are exact release versions with no leading `v`, such as `1.18.0`. There is no `latest`, `stable` or `testing` tag, because the server must match the release your players run: a mismatched client is rejected before it loads in. Changing the tag is how you update.
 
 This page covers the container. Configuration, Foundations, ports and the masterlist work exactly as in [Hosting a server](/guides/hosting-a-server/run-a-server/).
 

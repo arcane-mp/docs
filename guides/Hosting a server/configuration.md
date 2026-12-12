@@ -127,6 +127,8 @@ Every join checks the required mods with CurseForge. The player's game installs 
 
 The game only changes its mods when it starts. When a join installs a mod, replaces an outdated copy or turns off a mod your server does not require, the game restarts and joins your server again by itself. Turned-off mods stay installed. While your server requires mods, any mod a player copied into the game's `Phoenix/Mods` folder by hand is moved to `Phoenix/ArcaneMP-ParkedMods` beside it. A server that requires none leaves those mods in place.
 
+Content your own resources bring needs no CurseForge project: cooked `.pak` files in a resource's `paks` folder reach players as they join, with no restart. See [Unreal content](/guides/getting-started/first-resource/#unreal-content). Paks players put in the game's `Paks/~mods` or `LogicMods` folders by hand do not load under ArcaneMP.
+
 ### Rejected joins
 
 A required mod that cannot be checked, installed or updated turns the player away before the world loads. The message lists the failed mods first, each with its cause, and shows only its first few lines. The player's [client log](/guides/getting-started/debugging/#where-output-goes) holds every line.

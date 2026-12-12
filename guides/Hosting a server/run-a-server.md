@@ -196,7 +196,7 @@ An unlisted server is still reachable by address. To appear in the server list, 
 2. Click **Add a server**. This registers the listing and gives you its **server key**.
 3. Put the key in `server.json` as `server-token`, and restart.
 
-No heartbeat script is needed: while running, the server announces its name, address, port and player count to `https://masterlist.mafiahub.dev`, and it appears within a minute or so. That address is built into the server, but the host must allow outbound HTTPS to it. The key also pairs the listing with the exact build players need.
+No heartbeat script is needed: while running, the server announces its name, address, port and player count to `https://masterlist.mafiahub.dev`, and it appears within a minute or so. The list shows each server's own tags and logo, and sorts servers by stars, then Plus, then player count. That address is built into the server, but the host must allow outbound HTTPS to it. The key also pairs the listing with the exact build players need.
 
 The key is a secret. Anyone with it can announce a server as yours, so keep it out of screenshots, support logs, source control and Discord.
 
