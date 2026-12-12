@@ -1,6 +1,6 @@
 ---
 title: Brooms and mounts
-description: Give players brooms and creatures to ride, put them on and take them off from a client script, set how fast brooms fly, change how a broom handles, aim from a broom, and keep riders out of an area.
+description: Give players brooms and creatures to ride, put them on and take them off from a client script, set how fast brooms fly, change how a broom handles, aim from a broom, have players ride a world object, and keep riders out of an area.
 sidebar:
   order: 800
 ---
@@ -26,7 +26,7 @@ Events.on("loadingFinished", (player) => {
 });
 ```
 
-Taking the item away is how the server keeps a player from summoning it; a player already riding is taken off by their client, as in [Keeping riders out](#keeping-riders-out). The server cannot see whether a player is riding, and no event fires when anyone mounts or dismounts, so client scripts check for themselves.
+Taking the item away is how the server keeps a player from summoning it; a player already riding is taken off by their client, as in [Keeping riders out](#keeping-riders-out). The server cannot see whether a player is riding, and no event fires when anyone mounts or dismounts, so client scripts check for themselves. A beast the server spawned is different: the server seats riders on it itself and hears every mount and dismount, as [Riding](/guides/npcs-and-creatures/beasts-and-characters/#riding) describes.
 
 ## Riding a broom
 
@@ -152,6 +152,49 @@ A broom is drawn at its rider's size: [`player.setScale`](/guides/players/appear
 
 `player.setVisible(false)` hides the broom or creature a player rides along with the player, the broom's flight trails included. A broom or creature they summon while hidden stays hidden too.
 
+## Riding a world object
+
+`player.attachTo(object, options)` makes a player ride a [world object](/guides/world/objects-and-effects/#world-objects) on every client, their own and players who arrive later included. Each client attaches the body it draws for them to its own copy of the object, so rider and object move and turn as one, with no lag between them. Meanwhile the player cannot move and has no collision, and a held clip, their `pose` or one a script plays, stays on while the object moves.
+
+| Option | Meaning |
+| --- | --- |
+| `offset` | Where their feet go, in centimetres in the object's frame. It turns with the object, and the object's scale does not stretch it |
+| `yaw` | Which way they face, in degrees against the object |
+| `pose` | An animation clip's asset path for them to hold meanwhile |
+
+Several players can ride one object, each at their own offset, and attaching a player again moves their ride. `attachTo` returns `false` for a player on a broom or a beast, dead or not connected, or for an object that is gone, and throws a `RangeError` for a malformed `pose` path. `player.attachment()` returns the object they ride and their `offset`, or `null`.
+
+`player.detach(exit)` takes them off, and returns `false` when they rode nothing. With an `exit`, `{ x, y, z, yaw }`, they are stood there through the same teleport as [`player.teleport`](/guides/players/travel/#teleporting-within-a-map), and `playerTeleportCompleted` reports it. A ride also ends when the object is destroyed, and when the player disconnects, dies or travels by a teleport, fast travel or a trip to another map. `playerDetached` fires with the player, the object and why: `"script"`, `"objectDestroyed"` (the object is already gone), `"disconnect"`, `"death"` or `"teleport"`.
+
+```js
+// server/main.js
+// /stag summons a stag that carries the player off for five seconds, then fades away beneath them.
+const STAG = "/Game/RiggedObjects/Characters/Creatures/Stag/SK_DeerStag.SK_DeerStag";
+const GALLOP = "/Game/Animation/Creatures/Deer/Deer_BM_Gallop_anm.Deer_BM_Gallop_anm";
+let rides = 0;
+
+Events.on("chatCommand", (player, message, command) => {
+  if (command !== "stag") return;
+  const heading = player.location()?.yaw ?? 0;
+  const { x, y, z } = player.position;
+  const stag = WorldObject.create(`stag-ride:${++rides}`, STAG, {
+    x, y, z,
+    yaw: heading - 90, // the game's creature meshes face +Y
+    collision: false,
+    animation: GALLOP,
+    motion: { speed: 600, heading, followGround: true },
+    ttl: 5,
+  });
+  if (!stag) return;
+  stag.setVirtualWorld(player.virtualWorld, player.location()?.areaId);
+  if (!player.attachTo(stag, { offset: { x: 0, y: 0, z: 120 }, yaw: 90 })) stag.destroy();
+});
+
+Events.on("playerDetached", (player, object, reason) => {
+  if (reason === "objectDestroyed") player.sendChat("The stag fades away beneath you.");
+});
+```
+
 ## Keeping riders out
 
 To keep players off brooms and creatures in an arena, take the items away on the server while they are inside, and have their client dismount them and keep the game's tool wheel, where players summon them, shut:
@@ -174,4 +217,5 @@ The server's part is the one that holds: a client script can be changed by its p
 
 - [Races](/guides/mounts-and-races/races/) for running the game's broom races on tracks of your own.
 - [Inventory](/guides/players/inventory/) for giving and taking items.
+- [Beasts and characters](/guides/npcs-and-creatures/beasts-and-characters/#riding) for seating players on the beasts the server spawns.
 - [Camera](/guides/camera-and-sound/camera/#the-games-own-camera) for the rest of what scripts change about the game's camera.
