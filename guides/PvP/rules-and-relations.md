@@ -34,7 +34,7 @@ Out of the box nobody can hurt anybody. PvP starts when a script sets rules or p
 Pvp.configure({ who: "everyone", aim: "skillshot", curses: "off" });
 ```
 
-An unknown rule or a value of the wrong kind throws, and so does a negative number; nothing changes then. `pvpRulesChanged` fires with the rules whenever they change.
+An unknown rule or a value of the wrong kind throws, and nothing changes then. A number out of range is clamped into it. `pvpRulesChanged` fires with the rules whenever they change.
 
 ### Curses
 

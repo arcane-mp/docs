@@ -112,7 +112,7 @@ Events.on("playerConnected", (player) => {
 
 ## On the fighters' screens
 
-Two client calls change how a fight looks and feels on a player's own screen. Both run in that player's game.
+Two client settings change how a fight looks and feels on a player's own screen. Both run in that player's game.
 
 ### An opponent's health bar
 
