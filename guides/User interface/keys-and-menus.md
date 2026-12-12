@@ -227,11 +227,21 @@ The change shows the next time Settings opens: Settings already on screen keeps 
 
 ArcaneMP's own settings live in that ArcaneMP category. `Game.setF9MenuEnabled(true)` also makes F9 open them as a menu of their own. It is off by default, which leaves F9 free for `Key.bind`. F9 also opens the menu while a resource keeps the Field Guide or its settings page shut, so the player can always reach their microphone and leave. `Game.isF9MenuEnabled()` returns `true` while F9 opens the menu, and a `Key.bind` handler for F9 never sees it then, so check it before putting an action of your own on F9. Holds work as above: the key stays the menu's while any resource holds it, and passing `false` gives back your own hold.
 
+### Closing the game
+
+`Game.quit()` closes the game for the player, as the menu's Quit does. The server is told the player left, so `playerDisconnected` follows at once, and the game ends without returning to the menu. Nothing after the call runs, so send anything the server must know first:
+
+```js
+// client/main.js
+Events.emitServer("session:leaving", JSON.stringify({ reason: "quit" }));
+Game.quit();
+```
+
 ### The player's accessibility settings
 
 `Settings.getAccessibility()` reads the game's Accessibility page. Its one field, `arachnophobia`, is the game's Arachnophobia Mode, the pause menu's own checkbox, which changes how spiders look and sound. `Settings.setAccessibility(patch, options)` writes it and applies at once, as the checkbox does, and returns how many keys it applied. Pass `{ persist: true }` to write the player's saved settings, as a settings panel would; without it the change is for this run only, though the game also saves on its own schedule.
 
-This is the player's choice. Write it only from a settings panel the player opened, and never switch Arachnophobia Mode off for a player who turned it on. Other settings the player owns are covered by [The player's volume](/guides/camera-and-sound/audio/#the-players-volume) and, for the HUD, [Hiding the HUD](/guides/user-interface/hud-and-nametags/#hiding-the-hud).
+This is the player's choice. Write it only from a settings panel the player opened, and never switch Arachnophobia Mode off for a player who turned it on. Other settings the player owns are covered by [The player's volume](/guides/camera-and-sound/audio/#the-players-volume) and, for the HUD, [The player's HUD settings](/guides/user-interface/hud-and-nametags/#the-players-hud-settings).
 
 ## The player's spells
 

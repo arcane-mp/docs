@@ -45,7 +45,7 @@ const scoreboard = Web.createView("fw://resources/wand-shop/ui/scoreboard.html",
 
 `createView` throws if the view cannot be created. A page's background is transparent unless the page paints one, so only what it draws covers the game. Pages render without the GPU, so leave heavy animation and WebGL out.
 
-`Web.showView` and `Web.hideView` put a view on and off screen, `Web.resizeView` and `Web.setViewPosition` move it, and `Web.getScreenSize()` returns the screen's size in pixels. Resizing a full-screen view yourself stops it following the window.
+`Web.showView` and `Web.hideView` put a view on and off screen, and `Web.isViewVisible(view)` tells you whether it is on screen now; it returns `false` for a view that does not exist or that another resource owns. `Web.resizeView` and `Web.setViewPosition` move it, and `Web.getScreenSize()` returns the screen's size in pixels. Resizing a full-screen view yourself stops it following the window.
 
 A view belongs to the resource that created it. It is destroyed when that resource stops and when the player disconnects, and `Web.destroyView(id)` destroys it earlier along with its handlers. During a loading screen, views stay off screen and come back once it is gone.
 
@@ -127,7 +127,7 @@ The resource that owns a view receives events about it, each with the view's id 
 
 ## Drawing on objects
 
-`Web.setViewOffscreen(view, true)` keeps a hidden view painting, so something else can sample it, such as a render target that draws the page onto an object in the world. A view that is merely hidden stops painting, and anything sampling it freezes.
+`Web.setViewOffscreen(view, true)` keeps a hidden view painting, so something else can sample it, such as a render target that draws the page onto an object in the world. A view that is merely hidden stops painting, and anything sampling it freezes. `Web.setViewOffscreen(view, false)` lets it stop again, and `Web.isViewOffscreen(view)` tells you whether a view keeps painting while hidden, `false` for a view that does not exist or is not yours.
 
 ## From the server
 
