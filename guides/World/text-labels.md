@@ -85,7 +85,7 @@ The setters clamp a value out of range where `update` would throw. `label.text`,
 ```js
 // server/main.js
 const wands = TextLabel.create(12000, -4500, 450, "Wands", { fontSize: 22, color: "#f3e3b5", style: "box" });
-const { text, position, attachTo, offset, virtualWorld, ...look } = wands.getOptions();
+const { text, position, attachTo, offset, attachBone, virtualWorld, ...look } = wands.getOptions();
 TextLabel.create(12800, -4300, 450, "Apothecary", look);
 ```
 
@@ -136,7 +136,7 @@ With `markup: true`, these tags in the text change the text after them:
 | `{i}`, `{/i}` | Starts and ends italic |
 | `{{` | A literal `{` |
 
-Anything else in braces is drawn as written. Bold and italic are drawn from the regular font, thickened and slanted.
+Anything else in braces is drawn as written. In the game's font, bold and italic are drawn from the regular font, thickened and slanted. A [font](#fonts) your resource registers uses its own bold and italic faces.
 
 Without `markup`, the text is drawn exactly as it is, braces and all. Text a player typed, such as their name, can carry tags of its own, so leave markup off for it, or double its braces with `name.replaceAll("{", "{{")` before putting it in a label that uses markup.
 
@@ -188,7 +188,7 @@ TextLabel.create(12000, -4500, 450, "{b}Wands{/b}\nOpen from dawn to dusk", {
 - Characters a face lacks are drawn in the game's font.
 - It throws, changing nothing, for a file that is missing, outside the resource, WOFF or WOFF2, or not a font at all. A file that passes those checks but fails to load is logged, and draws in the game's font.
 
-On the server, `font` or `label.setFont(family)` names the family, and `""` or `null` goes back to the game's font. A player whose client never registered the family sees the game's font.
+On the server, `font` or `label.setFont(family)` names the family. `font: ""` or `font: null`, or `label.setFont("")`, goes back to the game's font. A player whose client never registered the family sees the game's font.
 
 ## Following an entity
 
@@ -259,7 +259,7 @@ Events.on("playerDisconnected", (player) => bounties.delete(player.id));
 
 `minDrawDistance` stops a label drawing closer than that distance, in centimetres, so another label can take over up close: a name near a player and "Unknown" from afar, say. It is still sent to players that close, so the swap has no gap. 0, the default, draws it from the camera out, and a value at or past `drawDistance` never draws it.
 
-`minFadeDistance` is where it has fully faded in, counting from `minDrawDistance`. At or below `minDrawDistance`, the default, it appears at once. To cross-fade two labels, give the far one a `minDrawDistance` of the near one's `fadeDistance` and a `minFadeDistance` of its `drawDistance`:
+`minFadeDistance` is the distance at which it has fully faded in, fading in from `minDrawDistance`, or from the camera when that is 0. At or below `minDrawDistance`, the default, it appears at once. To cross-fade two labels, give the far one a `minDrawDistance` of the near one's `fadeDistance` and a `minFadeDistance` of its `drawDistance`:
 
 ```js
 // server/main.js
