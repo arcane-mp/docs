@@ -1,6 +1,6 @@
 ---
 title: Rules and relations
-description: Decide which players may fight each other with server-wide rules, pairs, PvP flags and teams, and read the relation between any two players.
+description: Decide which players may fight each other with server-wide rules, pairs, PvP flags and teams, read the relation between any two players on the server or a client, hide players from some players only, and put players in the game's stealth stance.
 sidebar:
   order: 470
 ---
@@ -11,7 +11,7 @@ Out of the box nobody can hurt anybody. PvP starts when a script sets rules or p
 
 ## The rules
 
-`Pvp.configure(patch)` changes the rules you name and returns all of them; `Pvp.getRules()` reads them:
+`Pvp.configure(patch)` changes the rules you name and returns all of them, as a `PvpRules` object; `Pvp.getRules()` reads them:
 
 | Rule | Default | Meaning |
 | --- | --- | --- |
@@ -58,9 +58,32 @@ For two players, in this order:
 
 A pair's `aim` and `defeat`, when it sets them, replace the rules' for those two players.
 
-`Pvp.relation(a, b)` returns the relation between two players, as `{ hostile, aim, defeat, reason }`. `reason` says what decided it, such as `"pair"`, `"sameTeam"`, `"notFlagged"` or `"rule"`. On a client, `Pvp.relation(playerId)` returns the local player's relation to another, and `pvpRelationChanged` fires as it changes.
+`Pvp.relation(a, b)` returns the relation between two players, as `{ hostile, aim, defeat, reason }`. `reason` says what decided it, such as `"pair"`, `"sameTeam"`, `"notFlagged"` or `"rule"`.
 
 Virtual worlds already keep players apart: players in different worlds cannot see each other, so they cannot hit each other.
+
+### On the client
+
+Each player's game works out the same relation the server does, for every player it has streamed in. `Pvp.relation(playerId)` returns the local player's relation to another, as `{ hostile, aim, defeat, reason }`, or `null` while that player is not streamed in. `pvpRelationChanged(relation)` fires when the client works out its relation to a player for the first time and whenever it changes, but not when the player streams out. Its `relation` is a `PvpRelationChange`:
+
+| Field | Meaning |
+| --- | --- |
+| `playerId` | The other player's id |
+| `hostile` | Whether either may hurt the other |
+| `aim` | How the local player aims at them: `"lock"` or `"skillshot"` |
+| `defeat` | What a defeating hit does: `"death"` or `"kneel"` |
+| `reason` | Which rule decided it: `"disabled"`, `"self"`, `"pair"`, `"rule"`, `"peaceful"`, `"notFlagged"`, `"noTeam"` or `"sameTeam"` |
+
+```js
+// client/main.js
+// The players the local player may fight right now, for a HUD of your own.
+const foes = new Set();
+
+Events.on("pvpRelationChanged", (relation) => {
+  if (relation.hostile) foes.add(relation.playerId);
+  else foes.delete(relation.playerId);
+});
+```
 
 ## Pairs
 
@@ -106,6 +129,57 @@ function startTeamMatch(red, blue) {
 }
 ```
 
+## Who sees whom
+
+`player.setVisible(false)` hides a player from everyone else, and `player.setVisibleFor(viewer, visible)` decides it for one viewer, over what `setVisible` says:
+
+- `false` hides the player from that viewer;
+- `true` shows them to that viewer while `setVisible(false)` hides them from everyone else;
+- `null` goes back to `setVisible`.
+
+Both hide the same things: the body, the wand, a held prop, the broom or creature the player rides, their nametag, their minimap blip and their collision, so two players pass through each other while either cannot see the other. The player's own view does not change. Both belong to the server, so the hidden player's client cannot undo them, and players who arrive later see the same. An override goes when either player leaves, and one player can have overrides for up to 1024 viewers; one more throws a `RangeError`.
+
+`player.isVisibleFor(viewer)` says whether a viewer sees a player: the override for that viewer, or else `setVisible`. A player always sees themselves.
+
+```js
+// server/main.js
+// An invisibility cloak: its wearer vanishes for everyone but their own team.
+function putOnCloak(wearer) {
+  wearer.setVisible(false);
+  const team = wearer.getPvpTeam();
+  if (team === null) return;
+  for (const other of PlayerManager.getAll()) {
+    if (other.id !== wearer.id && other.getPvpTeam() === team) wearer.setVisibleFor(other, true);
+  }
+}
+
+function takeOffCloak(wearer) {
+  wearer.setVisible(true);
+  for (const other of PlayerManager.getAll()) {
+    if (other.id !== wearer.id) wearer.setVisibleFor(other, null);
+  }
+}
+```
+
+## Stealth stance
+
+`player.setStealth(true)` puts a player in the game's stealth stance, the crouch the Disillusionment charm brings, and `setStealth(false)` lets them stand. It is only the posture: there is no invisibility or shimmer, and nothing changes for NPCs. The player walks, runs and casts as under the charm, sprints in the game's crouched sprint, and every other player sees it.
+
+The stance holds across respawns and map loads until you release it or the player disconnects, and nothing the player does ends it. While they swim or ride, the game's own poses play, and the stance comes back once they are on foot. A crawl space crouches them its own way while they are in it.
+
+`player.isStealth()` says whether a player is in the stance, by `setStealth` or by the charm, as their game last reported it. It reads `false` while they ride or a crawl space crouches them. `playerStealthChanged` fires with the player and their new stance whenever that changes, whatever changed it, within a server tick of their game's report; nothing fires as they connect or disconnect. Both come from the player's own game.
+
+```js
+// server/main.js
+Events.on("chatCommand", (player, message, command) => {
+  if (command === "sneak") player.setStealth(!player.isStealth());
+});
+
+Events.on("playerStealthChanged", (player, stealth) => {
+  player.sendChat(stealth ? "You crouch low." : "You stand up.");
+});
+```
+
 ## What lasts
 
 The rules, the [policy](/guides/pvp/hits-and-defeat/#the-policy-hook) and spell damage belong to the server: they stay when your resource stops, and any resource can change them, so let one resource own them and set them back as it stops. Pairs end with either player's connection. Flags and teams belong to a player's connection, so a player who reconnects comes back unflagged and without a team.
@@ -114,3 +188,4 @@ The rules, the [policy](/guides/pvp/hits-and-defeat/#the-policy-hook) and spell 
 
 - [Hits and defeat](/guides/pvp/hits-and-defeat/) for how a hit lands, what it costs and what losing does.
 - [Duels and wand links](/guides/pvp/duels-and-wand-links/) for one-on-one fights.
+- [Virtual worlds](/guides/core-concepts/virtual-worlds/) for keeping groups of players apart altogether.
