@@ -1,6 +1,6 @@
 ---
 title: Join and spawn
-description: Admit or turn away joining players, with tickets from your own join links, the events a join raises, putting players where you want them, deaths and respawns, and leaving.
+description: Admit or turn away joining players, with tickets from your own join links or by address, the events a join raises, putting players where you want them, deaths and respawns, keeping a player from harm, and leaving.
 sidebar:
   order: 300
 ---
@@ -37,6 +37,17 @@ Events.on("playerConnecting", async (connection) => {
 ```
 
 `connection.nickname` and the platform identifiers are what the client announced, so check a ticket instead when it matters who someone is. See [Knowing who a player is](/guides/core-concepts/authority/#knowing-who-a-player-is).
+
+`connection.ip` is the address the request comes from, without its port, for an address ban list. Once the player is in, `player.ip` and `player.getIP()` read their current address, or an empty string when it is unavailable:
+
+```js
+// server/main.js
+Events.on("playerConnecting", async (connection) => {
+  if (await isBannedAddress(connection.ip)) connection.reject("You are banned from this server.");
+});
+```
+
+`isBannedAddress` stands for your own ban list.
 
 ### Join links and tickets
 
@@ -162,7 +173,21 @@ Events.on("chatCommand", (player, message, command, args) => {
 });
 ```
 
-`player.setAutoRespawn(null)` goes back to the server's setting. `playerDied`, `playerDowned` and `playerDownedEnded` are reported by the player's client, so treat them as claims; see [Authority](/guides/core-concepts/authority/).
+`player.setAutoRespawn(null)` goes back to the server's setting, and `player.getAutoRespawn()` reads whether the player respawns on their own now. Switching it back on while a player is held where they fell respawns them. `playerDied`, `playerDowned` and `playerDownedEnded` are reported by the player's client, so treat them as claims; see [Authority](/guides/core-concepts/authority/).
+
+### Keeping a player from harm
+
+`player.setInvulnerable(true)` holds a player immune to damage. Their client keeps applying it while you hold it, even over its own scripts and after a respawn, and the server also drops PvP and NPC hits on them. `setInvulnerable(false)` releases it and leaves the matter to client scripts again. `player.isInvulnerable()` reads whether the server holds them. Here every player gets five seconds of protection when they are back up:
+
+```js
+// server/main.js
+Events.on("playerDownedEnded", (player) => {
+  player.setInvulnerable(true);
+  setTimeout(() => {
+    if (player.connected) player.setInvulnerable(false);
+  }, 5000);
+});
+```
 
 ## Leaving
 
