@@ -1,6 +1,6 @@
 ---
 title: Fighting NPCs
-description: How several players fight one NPC together, what the server decides and what clients report, damage and death events, damage multipliers, and bosses.
+description: How several players fight one NPC together, what the server decides and what clients report, choosing which player runs an NPC, damage, spell-hit and death events on both sides, putting NPCs on a player's side or a team, damage multipliers, and bosses.
 sidebar:
   order: 430
 ---
@@ -17,9 +17,13 @@ One player's game, the NPC's owner, runs the NPC's AI and the game's own combat 
 
 The server checks that relayed attacks come from the NPC's owner and caps how many arrive. It drops NPC hits on players who are invulnerable.
 
+## Choosing the owner
+
+The server picks an NPC's owner itself, as [Who runs the AI](/guides/npcs-and-creatures/npcs/#who-runs-the-ai) describes. `setOwner(playerId)` hands an NPC to one player's client instead, usually the player it fights, so its attacks land natively on their screen. The NPC stays with them while they stay in its virtual world within 400 m, then goes back to the server's choice; `null` or 0 gives it back at once. It returns `false` when the NPC is dead, or the player is not in its world within 300 m. `npc.ownerId` reads the owner.
+
 ## Damage and death
 
-`npcDamaged` fires with the NPC's id, the attacking player's id and the amount, for every hit any player lands, the owner's player included. `npcDied` fires with the NPC's id, its enemy id, the id of the player who killed it, or `null`, and the ids of every player who damaged it:
+`npcDamaged` fires with the NPC's id, the id of the player credited with the hit, the amount and, when another NPC dealt it, that NPC's id. It fires for every hit any player lands, the owner's player included, and for hits between NPCs. A player is credited with their own hits, and the [leader](#leaders-and-teams) of an NPC with that NPC's; a hit by an NPC without a leader credits nobody, as `null`. `npcDied` fires with the NPC's id, its enemy id, the id of the player who killed it, or `null`, and the ids of every player who damaged it:
 
 ```js
 // server/main.js
@@ -41,6 +45,70 @@ Events.on("npcDied", (npcId, enemyId, killerId, damagerIds) => {
 - The ids are network ids. A player may have left by the time you read one, so look them up among the online players.
 
 These are reports from players' games. `npcDamaged` amounts are what the attacker's game measured, capped at 10,000 a hit and 20,000 a second per player, and can be more than the NPC actually lost. Health and death come from the owner's game. A changed game can claim damage it did not do, so be careful what you hang on them.
+
+### Spell hits
+
+`npcSpellHit` fires with the caster's id, the NPC's id, the spell and its damage whenever a player's spell strikes a server NPC, whether or not the hit cost it health; `npcDamaged` reports what it did. The spell is named as `pvpHit` names it: a [defined spell](/guides/players/custom-spells/) by its id, any other by its record's path. The damage is what the caster's game priced the hit at, 0 for a spell that deals none.
+
+That makes it the event for a spell whose effect is a script's, such as one whose hit [does nothing by itself](/guides/players/custom-spells/#parts):
+
+```js
+// server/main.js
+// The Hex spell roots the NPC it strikes for three seconds.
+Events.on("npcSpellHit", (casterId, npcId, spell) => {
+  if (spell !== "Hex") return;
+  const npc = NPCManager.getAll().find((candidate) => candidate.id === npcId);
+  if (!npc?.alive) return;
+  npc.movementFrozen = true;
+  setTimeout(() => {
+    npc.movementFrozen = false;
+  }, 3000);
+});
+```
+
+Like the other events here, it is the caster's game's report, so check it before acting on it.
+
+## NPCs hurting players
+
+`playerDamaged` fires with the player, the health a hit cost them, the NPC's id and its enemy id when a server NPC hits a player. The amount has every modifier of the player's own game in, since an enemy's damage scales to its victim. One NPC's hits within a frame arrive summed, and a hit that cost nothing, such as a blocked one, raises nothing. Hits between players raise [`pvpHit`](/guides/pvp/hits-and-defeat/) instead.
+
+`playerDied` carries the NPC that killed the player, as `killerNpcId`: the server NPC whose hit was the last to cost them health, within the 10 seconds before they died. It is `null` for any other death, a fall after an NPC's hit included. Deaths in PvP raise `pvpDefeat` as well.
+
+```js
+// server/main.js
+Events.on("playerDied", (player, killerNpcId) => {
+  if (killerNpcId === null) return;
+  const killer = NPCManager.getAll().find((npc) => npc.id === killerNpcId);
+  player.sendChat(`You were defeated by ${killer ? killer.enemyId : "an enemy"}.`);
+});
+```
+
+Both come from the player's own game, so check them before acting on them.
+
+## Leaders and teams
+
+An NPC fights for the side you put it on.
+
+- `npc.setLeader(player)` puts it on a player's side. It never targets that player, and to every other player it is what its leader is under the [PvP rules](/guides/pvp/rules-and-relations/): an enemy only to a player its leader may fight. Its damage counts as its leader's, kills and rewards included. It despawns when its leader leaves, and `null` takes the leader away. `npc.leaderId` reads the leader, or 0.
+- `npc.setTeam(team)` sets the game team it fights for, such as `"Goblin"` or `"Spider"`, so the game's own attitudes decide whom it attacks. `"Player"` makes it friendly to every player, and `null` gives it back its class's own team. A leader's side takes over while it has one. `npc.team` reads it, `""` for its class's own.
+- `npc.setDisposition("friendly")` is shorthand for `setTeam("Player")`: the NPC fights wild enemies, never targets a player, and no player can hurt it. `"hostile"` clears its leader and its team. `npc.disposition` reads `"friendly"` while it fights for a leader or is on the players' team.
+
+`setLeader` and `setTeam` return `false` for an NPC that has despawned.
+
+`npc.relationTo(other)` says how the NPC and a player or another NPC stand, as `{ stance, reason, pvpReason }`. `stance` is `"ally"` when they never hurt each other, `"hostile"` when the PvP rules let them fight, and `"native"` when the game's own attitudes decide. `reason` is `"native"`, `"pvp"` or `"friendlyNpc"`, and `pvpReason` is the [relation's reason](/guides/pvp/rules-and-relations/#how-a-relation-is-decided) when both sides answer to players. It returns `null` when either has despawned.
+
+```js
+// server/main.js
+// A goblin bodyguard who follows a player and fights whoever they may fight.
+function hireBodyguard(player) {
+  const { x, y, z } = player.position;
+  const guard = NPC.create("Goblin_Grunt", { x: x + 200, y, z, preferredOwnerId: player.id });
+  if (!guard) return undefined;
+  guard.setLeader(player);
+  guard.follow(player);
+  return guard;
+}
+```
 
 ## Damage multipliers
 
@@ -78,3 +146,4 @@ Bosses keep the game's health phases. A troll such as `Troll_Crate` stops taking
 - [Rewards and loot](/guides/pve/rewards-and-loot/) for what an NPC's death pays.
 - [Combat arenas](/guides/pve/arenas/) for waves of server NPCs that players fight together.
 - [NPCs](/guides/npcs-and-creatures/npcs/) for spawning NPCs and switching their behaviour off.
+- [Rules and relations](/guides/pvp/rules-and-relations/) for who may fight whom, which an NPC with a leader follows.
