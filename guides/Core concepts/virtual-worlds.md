@@ -95,6 +95,8 @@ function stockVault(run, vault) {
 }
 ```
 
+`LevelObjects.hide`, `show`, `isHidden`, `list` and `showAll` take a virtual world as an argument of their own, with no map, to hide the game's placed objects only for the players in that world: see [In one virtual world](/guides/world/level-objects/#in-one-virtual-world).
+
 A herb plot's id comes from its coordinates alone, so a spot holds one plot across every world: placing another at the same spot, in any world, replaces it.
 
 ## What ignores worlds
