@@ -1,6 +1,6 @@
 ---
 title: Objects and effects
-description: Place props from the game's meshes and Blueprints, move, animate and time them, and add visual effects that stay put or follow an entity, keyed so you can replace or remove them later.
+description: Place props from the game's meshes and Blueprints, move, animate and time them, and add visual effects that stay put or follow an entity, keyed so you can replace or remove them later, and change the material parameter collections the game's materials read on a client.
 sidebar:
   order: 510
 ---
@@ -58,7 +58,7 @@ setInterval(() => {
 
 ### Blueprint objects
 
-A Blueprint object runs the game's own logic for that Blueprint. Placed normally, every player's game runs its own copy, so anything that moves by itself moves differently for each player. With `simulated: true`, the game of the nearest player runs it and everyone else follows, and it changes hands the way a [physics object](/guides/world/physics-objects/#who-simulates-it) does. The game's race ring, `/Game/Gameplay/BroomRaces/Blueprints/BP_RaceRing.BP_RaceRing_C`, and loose snitch, `/Game/Levels/WorldEvents/Blueprints/LooseSnitch/BP_Loose_Snitch.BP_Loose_Snitch_C`, are known to work; [Quidditch](/guides/quidditch/running-a-match/) builds a match from them. Other Blueprints spawn, but may not behave.
+A Blueprint object runs the game's own logic for that Blueprint. Placed normally, every player's game runs its own copy, so anything that moves by itself moves differently for each player. With `simulated: true`, the game of the nearest player runs it and everyone else follows, and it changes hands the way a [physics object](/guides/world/physics-objects/#who-simulates-it) does. The game's race ring, `/Game/Gameplay/BroomRaces/Blueprints/BP_RaceRing.BP_RaceRing_C`, and loose snitch, `/Game/Levels/WorldEvents/Blueprints/LooseSnitch/BP_Loose_Snitch.BP_Loose_Snitch_C`, are known to work; [Quidditch](/guides/quidditch/running-a-match/) builds a match from them. Other Blueprints spawn, but may not behave. To spawn a mod's Blueprint on one player's game only and call its functions from a client script, see [Blueprints on one player's game](/guides/world/level-objects/#blueprints-on-one-players-game).
 
 ### Animation and material
 
@@ -159,6 +159,24 @@ function lightTorch(player) {
 An attached effect does not take its entity's virtual world or map, so set them to match.
 
 `effect.setColor(name, color)` sets one of a Niagara effect's colour parameters, by the parameter's name, for everyone. Components run from 0 to 1, and values above 1 glow. An effect can carry up to four colours, and Cascade effects ignore them.
+
+## Material parameter collections
+
+Many of the game's materials read shared values from a material parameter collection, so one write changes every material that reads it at once. A client script writes them with its own `Fx` global, in that player's world only: `Fx.setCollectionParameter(collection, name, value)` takes the collection's asset path, the name of a parameter it declares, and a number for a scalar parameter or a colour `{ r, g, b, a }` for a vector one, where `a` is 1 when you leave it out. It reaches the game's own materials and those of a mod's pak alike.
+
+It returns `false` when the path is not a collection or the collection declares no parameter of that kind by that name, and throws a `TypeError` for a malformed value. `Fx.getCollectionParameter(collection, name)` reads a parameter as the world holds it now, or `null`.
+
+```js
+// client/main.js
+const REVELIO = "/Game/VFX/MasterMaterials/ParameterCollections/VFX_MP_Revelio.VFX_MP_Revelio";
+
+function scaleParameter(name, factor) {
+  const value = Fx.getCollectionParameter(REVELIO, name);
+  if (typeof value === "number") Fx.setCollectionParameter(REVELIO, name, value * factor);
+}
+```
+
+The game may write the same parameter again itself, and the last write shows. A value you set holds until `Fx.resetCollectionParameters()`, a disconnect or the world reloading; stopping your resource does not put it back. `resetCollectionParameters` returns every parameter `setCollectionParameter` changed to the value it had before this client's first write, and returns how many it put back.
 
 ## Lifetime
 
