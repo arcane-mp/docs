@@ -1,6 +1,6 @@
 ---
 title: Objects and effects
-description: Place props from the game's meshes and Blueprints, move, animate and time them, and add visual effects that stay put or follow an entity, keyed so you can replace or remove them later, and change the material parameter collections the game's materials read on a client.
+description: Place props from the game's meshes and Blueprints, move, resize, recolour, animate and time them, give them a sound or ride them on each other, and add visual effects that stay put or follow an entity, keyed so you can replace or remove them later, and change the material parameter collections the game's materials read on a client.
 sidebar:
   order: 510
 ---
@@ -24,23 +24,26 @@ WorldObject.create("market-barrel-1", "/Game/Environment/BanditCamps/Interactabl
 | --- | --- |
 | `x`, `y`, `z` | Its position, in world centimetres |
 | `pitch`, `yaw`, `roll` | Its rotation, in degrees |
-| `scale` | Its size; 1 is native |
+| `scale` | Its size; 1 is native. One number, or `{ x, y, z }` to stretch each axis, where an axis left out is 1. Each axis runs from 0.001 to 1000 in size, a negative one mirrors, and collision follows |
 | `collision` | Whether it has collision: `true` by default |
 | `promptText` | A floating line, seen only within `promptRange`, usually inviting players to interact |
 | `promptHeight` | Where the prompt floats, in centimetres above the object's origin: 150 by default |
 | `promptRange` | How close a player must be to see the prompt, in centimetres: 250 by default |
 | `fx`, `fxSocket` | An effect's path to attach to the object as it spawns, and the socket on its mesh to attach it to |
+| `sound`, `soundSocket` | A Wwise event each player's game plays on its copy for as long as it has one, looping events included, and the socket on its mesh it plays from. Without a socket it plays from the object's root, or a skeletal mesh's `Head` bone when it has one. It stops when the copy streams out, the `ttl` runs out or the object is destroyed |
 | `physics`, `massKg` | Makes a mesh object a [physics object](/guides/world/physics-objects/) that falls, rolls and can be thrown, and its mass |
 | `simulated` | For a Blueprint, lets one player's game run it for everyone; see [Blueprint objects](#blueprint-objects) |
 | `streamRange` | How close a player must be to receive the object, in centimetres: 50000 (500 m) by default, from 100 to 200000 |
 | `drawDistance` | How far away players who have the object still draw it, in centimetres; 0 draws it at any distance. Without it, a mesh is drawn at any distance and a Blueprint keeps the game's own distances |
-| `animation`, `material` | Its [look](#animation-and-material) |
+| `animation`, `material`, `materials` | Its [look](#animation-and-material) |
 | `motion` | Sends it off [by itself](#objects-that-move-by-themselves) |
 | `ttl`, `startFx`, `endFx`, `shrinkOut` | Its [lifetime](#timed-objects) |
 
-The prompt is only text; handling the interaction it invites is up to your resource. `WorldObject.destroy(key)` removes an object by its key, `object.destroy()` removes one through its handle, and `WorldObjectManager.getAll()` lists every live object. `object.modelPath` reads back the model it shows, whichever form you created it with.
+The prompt is only text; handling the interaction it invites is up to your resource. `WorldObject.destroy(key)` removes an object by its key, `object.destroy()` removes one through its handle, and `WorldObjectManager.getAll()` lists every live object. `object.modelPath` reads back the model it shows, whichever form you created it with. `object.modelId` is its catalog id, or 0 when its mesh travels as a path, and `WorldObject.modelCount` is how many world-object models the catalog holds.
 
 `object.streamRange` and `object.drawDistance` change those two later, and a negative `drawDistance` goes back to the default. Lower `streamRange` for small props nobody notices from afar, so distant players are not sent them, and raise it for a landmark.
+
+`object.setScale(scale)` resizes an object on every player's game, collision included, with one number, `{ x, y, z }`, or three numbers. It throws a `RangeError` for an axis outside the `scale` option's range and returns `false` when the object is gone. `object.getScale()` reads each axis, and `object.scale` one number, the X axis when they differ.
 
 ### Moving objects
 
@@ -56,6 +59,12 @@ setInterval(() => {
 }, 5000);
 ```
 
+`object.attachTo(parent, offset, rotation)` makes an object ride another world object, at an `offset` in centimetres and a `rotation` in degrees in the parent's frame, so it turns with it. Each player's game draws it on its own copy of the parent, so it stays exactly in place while the parent moves, and the server sends nothing for it meanwhile. It is destroyed with its parent, and `object.detach()` lets it go where it is, keeping the parent's motion. It returns `false` for a missing parent, the object itself, a parent that already rides this object, or a Blueprint created `simulated`. [Physics objects](/guides/world/physics-objects/#carrying-it) covers attaching one to a player.
+
+### Letting one player through
+
+`object.setCollisionFor(player, false)` lets one player walk through an object, and the bolts they fire fly through it, on every player's game; everyone else still meets it. `true` blocks them again, and the pass ends when they leave. It returns `false` for an object created with `collision: false`, a missing player, or a 65th pass. `object.hasCollisionFor(player)` tells whether it blocks them.
+
 ### Blueprint objects
 
 A Blueprint object runs the game's own logic for that Blueprint. Placed normally, every player's game runs its own copy, so anything that moves by itself moves differently for each player. With `simulated: true`, the game of the nearest player runs it and everyone else follows, and it changes hands the way a [physics object](/guides/world/physics-objects/#who-simulates-it) does. The game's race ring, `/Game/Gameplay/BroomRaces/Blueprints/BP_RaceRing.BP_RaceRing_C`, and loose snitch, `/Game/Levels/WorldEvents/Blueprints/LooseSnitch/BP_Loose_Snitch.BP_Loose_Snitch_C`, are known to work; [Quidditch](/guides/quidditch/running-a-match/) builds a match from them. Other Blueprints spawn, but may not behave. To spawn a mod's Blueprint on one player's game only and call its functions from a client script, see [Blueprints on one player's game](/guides/world/level-objects/#blueprints-on-one-players-game).
@@ -63,6 +72,20 @@ A Blueprint object runs the game's own logic for that Blueprint. Placed normally
 ### Animation and material
 
 `animation` loops an animation on a skeletal mesh, such as one of the game's creatures. It has to be made for that mesh's skeleton: one made for another skeleton does not play. `material` puts one material on every slot of the mesh; without it, the mesh keeps its own. Both are asset paths, `/Game/<folder>/<Name>.<Name>`, and both apply only to meshes: a Blueprint keeps its own look.
+
+`materials` puts a material on single slots instead, by slot index from 0 to 63, over `material`: `{ 0: path }`. An object takes up to 16. `object.setMaterial(slot, path)` changes one slot later, on every player's game, and `null` puts the mesh's own back. It returns `false` when 16 slots are already replaced or the object is gone. `object.getMaterials()` reads the replaced slots back.
+
+`object.setMaterialParam(slot, name, value)` sets one parameter of a slot's material on every player's game, through a copy of whatever material the slot shows, or of every slot's with a `slot` of -1. `value` is a number for a scalar parameter, a colour for a vector one, as an sRGB `"#rrggbb"` or `"#rrggbbaa"` or a linear `{ r, g, b, a }`, a texture's path for a texture one, or `null` to drop it. A name the material does not have is ignored. It throws a `TypeError` for a malformed argument and returns `false` when 32 parameters are already set or the object is gone.
+
+```js
+// server/main.js
+function highlight(object, on) {
+  if (on) object.setMaterialParam(-1, "Hue Shift Percentage", 0.35);
+  else object.clearMaterialParams();
+}
+```
+
+`object.getMaterialParams()` lists the parameters set, each with its `slot`, `name` and `value`, colours as linear `{ r, g, b, a }`, and `object.clearMaterialParams()` drops them all.
 
 ### Timed objects
 
@@ -104,6 +127,28 @@ Events.on("chatCommand", (player, message, command) => {
 });
 ```
 
+### On the client
+
+A client script can see what its player's game made of an object. `World.worldObjectState(id)` takes the object's id, the one the server uses, and returns `null` while this client has no copy of it. Among its fields:
+
+| Field | Meaning |
+| --- | --- |
+| `actorLive`, `spawnFailed` | Whether its mesh is in the world here, and whether loading or spawning it failed for good |
+| `position`, `actorPosition` | Where the server has it, and where the copy here is, trailing it a little, or `null` |
+| `owner`, `simulating`, `attached` | Whether this client simulates or holds it, whether it is simulating here now, and whether it rides a carrier |
+| `animating`, `material`, `slotMaterials` | Whether its `animation` plays here, and what its first slot and every slot show |
+| `running`, `age`, `expired` | Whether its `motion` runs here, the seconds since the server created it, and whether its `ttl` ran out here |
+| `soundPlaying` | Whether its `sound` plays on the copy here |
+
+```js
+// client/main.js
+function checkObject(id) {
+  const state = World.worldObjectState(id);
+  if (!state) console.log(`Object ${id} has not reached this client.`);
+  else if (state.spawnFailed) console.log(`Object ${id} could not spawn: check its model path.`);
+}
+```
+
 ## Effects
 
 ```js
@@ -116,7 +161,7 @@ Fx.create("spawn-flash", flashPath, { x, y, z, scale: 2, ttl: 5 });
 
 `Fx.create(key, path, options)` takes a Niagara or Cascade system asset path and throws for a malformed one. Its options are a position, a rotation in degrees (`pitch`, `yaw`, `roll`), a `scale`, a `ttl`, and a [`streamRange` and `drawDistance`](#stream-range-and-draw-distance). The `ttl` is the number of seconds before the server removes the effect on its own. Without a `ttl`, an effect lasts until you remove it with `Fx.destroy(key)` or `effect.destroy()`.
 
-`Fx.catalog()` lists effects known to work, each with a category such as fire, explosions, smoke, weather, water, ambient or magic, a name and its path. It is a starting point rather than a limit: any well-formed effect path spawns. `FxManager.getAll()` lists every live effect.
+`Fx.catalog()` lists effects known to work, each with a category such as fire, explosions, smoke, weather, water, ambient or magic, a name and its path. It is a starting point rather than a limit: any well-formed effect path spawns. `FxManager.getAll()` lists every live effect. On a client, `Fx.state(id)` reads one as that client applied it, or `null` before it streams in and once it is gone.
 
 ### Stream range and draw distance
 
@@ -176,7 +221,7 @@ function scaleParameter(name, factor) {
 }
 ```
 
-The game may write the same parameter again itself, and the last write shows. A value you set holds until `Fx.resetCollectionParameters()`, a disconnect or the world reloading; stopping your resource does not put it back. `resetCollectionParameters` returns every parameter `setCollectionParameter` changed to the value it had before this client's first write, and returns how many it put back.
+The game may write the same parameter again itself, and the last write shows. A value you set holds until `Fx.resetCollectionParameters()`, a disconnect or the world reloading; stopping your resource does not put it back. `resetCollectionParameters` puts every parameter `setCollectionParameter` changed back to the value it had before this client's first write, and returns how many it put back.
 
 ## Lifetime
 
