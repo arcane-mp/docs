@@ -75,7 +75,7 @@ Events.on("sanctuaryChanged", (id) => {
 | `lighting` | The lighting style: `"Default"`, `"Potnr"`, `"Hbgst"`, `"Mzoo"` or `"Dwiz"` (the potioneer's, herbologist's, magizoologist's and dark wizard's) |
 | `beasts` | The beasts living in its vivariums, with their needs, byproducts and pregnancies ([the entries](/guides/room-of-requirement/vivariums/#what-a-beast-entry-holds)) |
 
-A room holds at most 8192 objects, and each vivarium at most 12 beasts. A layout does not hold what goes on at the room's stations, who may edit it or where anyone's door leads. Loading a layout without `beasts` empties the room's vivariums.
+A room holds at most 8192 objects, and each vivarium at most 12 beasts. A layout does not hold what goes on at the room's [stations](/guides/room-of-requirement/brewing-and-herbology/), who may edit it or where anyone's door leads. Loading a layout without `beasts` empties the room's vivariums.
 
 Give every layout its `locks` and `lighting`. A layout that leaves them empty keeps whatever the player's game had from the last room they were in.
 
@@ -84,4 +84,5 @@ Give every layout its `locks` and `lighting`. A layout that leaves them empty ke
 - [Doors and visits](/guides/room-of-requirement/doors-and-visits/) for getting players in and out of rooms.
 - [Wings, vivariums and recipes](/guides/room-of-requirement/unlocks/) for opening parts of a room and giving players the conjuration recipes.
 - [Vivarium beasts](/guides/room-of-requirement/vivariums/) for the beasts a room keeps and what players do with them.
+- [Brewing and herbology](/guides/room-of-requirement/brewing-and-herbology/) for the room's potion stations and planters, and cauldrons and herb plots the server owns.
 - [Virtual worlds](/guides/core-concepts/virtual-worlds/) for who sees whom inside a room.
