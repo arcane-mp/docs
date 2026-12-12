@@ -15,9 +15,11 @@ A player's look is their body, face, hair, voice and name. Their own game builds
 | --- | --- |
 | `format`, `version` | Always `"arcanemp-look"`, and the version of the format. Looks saved before 1.12 say `"hogwartsmp-look"`, which is still read. |
 | `gender` | `"male"` or `"female"` |
-| `presets` | The creator's choice for each category, such as `{ hairStyle: "HairFemale040" }`. `hairColour` is either a preset or a picked `"#rrggbb"` colour |
+| `presets` | The creator's choice for each category, such as `{ hairStyle: "HairFemale040" }`. `hairColour`, `browColour` and `eyeColour` are either a preset or a picked `"#rrggbb"` colour, and `browColour` can also be `"hair"`, to follow the hair |
 | `gear` | What the player wears, as the game's appearance ids |
 | `faceGear`, `house`, `scale`, `voice`, `name`, `hood`, `wandStyle` | Present when set: glasses, house colours, size, voice, character name, hood and wand style |
+| `scaleMode` | How `scale` is applied, `"full"` or `"visual"`, as [`setScale`](#size) takes it. Absent means `"full"` |
+| `boneScales` | The body sliders, `Head`, `Hands` and `Feet`, each a scale that the creator ranges from 0.75 to 1.25. A slider the look leaves out is 1, and other names do nothing |
 | `facialHair` | The beard or moustache, such as `"M_Facial_zBase_FullBeard"`. Absent or `""` is clean-shaven. |
 | `facialHairColor` | `"hair"` to match the hair, or a `"#rrggbb"` colour. Absent, the facial hair keeps its own colour. |
 | `pronoun` | `"witch"` or `"wizard"`: the creator's Witch or Wizard pick, which decides the dormitory the game lets the player into. Absent, it follows the body: a female body is a witch. |
@@ -71,7 +73,7 @@ The client has no creator screen of its own: a resource builds one on the `Creat
 - `Creator.getSchema()` lists every category and the ids it accepts, and `Creator.applyPatch({ hairStyle: id })` changes categories. `creatorChanged` fires with the new selections once a change applies.
 - `Creator.commit()` keeps the changes, and the new look reaches the server as `playerAppearanceChanged`. `Creator.cancel()` puts the old look back.
 - `CreatorPreview.setCamera(frame)` points a camera at the front of the player and `CreatorPreview.rotate(degrees)` turns them, until `CreatorPreview.restoreCamera()`.
-- `Creator.exportLook()` returns the player's look on the client.
+- `Creator.exportLook()` returns the player's look on the client, and `Creator.importLook(look)` applies a whole look to them, from `exportLook`, the server's `getLook` or a stored copy.
 
 ```js
 // client/main.js
@@ -92,11 +94,29 @@ A disguised player's game stops sending their look, so take off a [disguise](#di
 
 Facial hair is two categories, `facialHair` and `facialHairColor`, which take the look's own values. The schema lists the game's beards and moustaches and a few natural shades, `applyPatch` also takes any `"#rrggbb"` colour, and an empty id takes the facial hair off or gives it back its own colour. Offer them only when `Creator.getCapabilities().facialHair` is `true`, as older builds do not have them.
 
-`hairColour` takes a `"#rrggbb"` colour too, in `applyPatch` and in a look's `presets`, beside the game's own hair colours. A later hair colour preset, or a full-body `preset`, replaces it. Offer a colour picker only when `Creator.getCapabilities().hairColourHex` is `true`.
+`hairColour` takes a `"#rrggbb"` colour too, in `applyPatch` and in a look's `presets`, beside the game's own hair colours. A later hair colour preset, or a full-body `preset`, replaces it. Offer a colour picker only when `Creator.getCapabilities().hairColourHex` is `true`. `browColour` and `eyeColour` take one the same way when `browColourHex` and `eyeColourHex` are `true`, and `browColour` also takes `"hair"`, to follow the hair.
 
 The creator's dormitory choice, witch or wizard, reaches the look as `pronoun` when the player confirms. `Creator.getState().pronoun` reads the pick the game holds, when `Creator.getCapabilities().pronoun` is `true`.
 
-`Portrait.capture(request)` renders a picture of a player, or of a saved look, for a [web view](/guides/user-interface/web-views/). One capture runs at a time and takes a second or so: check `Portrait.busy()`, then `Portrait.lastImage()` returns it as a data URI.
+The voice and the name are not preset categories, so `applyPatch` cannot set them. These calls set them, and pose the player, during a session:
+
+- `Creator.setVoice({ tone, pitch })` sets the voice: `tone` 0 or 1 is the creator's first or second voice, and `pitch` runs from -2 to 2, with 0 the default. It returns whether anything was queued, and `creatorChanged` brings the result.
+- `Creator.previewVoice()` plays the creator's sample line in the voice and pitch now set, as the game's own creator does at every voice change. It is queued after any `setVoice` before it, so call it right after one. Each call cuts off a sample still playing, so the newest voice is the one heard, up to half a second late while the old one fades. It plays even while an audio dialogue policy mutes the player. Offer it only when `Creator.getCapabilities().voicePreview` is `true`.
+- `Creator.setName(first, last)` sets the character's name.
+- `CreatorPreview.playIdle(classPath, channel)` holds a posing idle on the player while they edit: an Able ability, by its class path ending `_C`, on the `"FullBody"` channel by default or `"PartialBody"`. Only this client sees it, and the channel is released when the session ends. `CreatorPreview.freeze()` pauses the body's animation, but does not stop that idle.
+
+```js
+// client/main.js
+Events.on("creator:voice", (data) => {
+  if (Creator.setVoice({ tone: data.tone, pitch: data.pitch }) && Creator.getCapabilities().voicePreview) Creator.previewVoice();
+});
+```
+
+`Creator.getState()` reads the voice and name back with the selections, best on `creatorChanged`.
+
+`Creator.importLook(look)` checks the look's shape at once and returns `false`, with the reason in the log, for a malformed field: a gear id without `GA_`, an unknown category or a newer format version. `true` means the look is queued: the game applies it a moment later and leaves out ids it does not know, so watch `creatorChanged` for the result.
+
+`Portrait.capture(request)` renders a picture of a player, or of a saved look, for a [web view](/guides/user-interface/web-views/). One capture runs at a time and takes a second or so: check `Portrait.busy()`, then `Portrait.lastImage()` returns it as a data URI. `Portrait.tune(settings)` sets the art direction once rather than per capture, such as the `fov`, the `backdropColor` or a `backdropGradient`, and returns the settings in effect. Its colours are `"#rrggbb"`, exactly the picture's pixel, or `[r, g, b]`, and a `backdropGradient` of `null` clears it.
 
 ## Clothes
 
@@ -185,20 +205,22 @@ A look saved while a player is resized carries the size, and restoring it resize
 
 ## Disguises
 
-`player.setTransmog(characterId)` makes a player look like one of the game's characters, to everyone including themselves, and `player.setTransmog("")` takes it off. The server accepts any well-formed id. `Character.isAllowed(characterId)` checks it against the human characters [`Character.create`](/guides/npcs-and-creatures/beasts-and-characters/#characters) can place. The game's ghosts work as disguises too, though most of them fail that check, and a ghost disguise looks ghostly to the player as well. `player.getTransmog()` reads it back.
+`player.setTransmog(characterId)` makes a player look like one of the game's characters, to everyone including themselves, and `player.setTransmog("")` takes it off. The server accepts any well-formed id. `Character.isAllowed(characterId)` checks it against the characters [`Character.create`](/guides/npcs-and-creatures/beasts-and-characters/#characters) can place: the game's humans, and its ghosts, house-elves, goblins and the other characters with a look of their own. The game's ghosts work as disguises too, and a ghost disguise looks ghostly to the player as well. `player.getTransmog()` reads it back.
 
 A disguise is not part of the look: `getLook` never includes it, and `setLook` takes it off.
 
 ## Animal forms
 
-`player.setAnimalForm(form)` turns a player into one of the game's beasts, on every client including their own. Their human body is hidden and the beast stands in its place, walking, trotting or galloping to match how fast the player moves. `player.setAnimalForm(null)` turns them back, and `player.getAnimalForm()` reads the form, or `null`.
+`player.setAnimalForm(form)` turns a player into one of the game's animals, on every client including their own. Their human body is hidden and the animal stands in its place, walking, trotting or galloping to match how fast the player moves. `player.setAnimalForm(null)` turns them back, and `player.getAnimalForm()` reads the form, or `null`.
+
+`Player.animalForms()` lists every species a form takes, each with its `kind`: the beasts of [`Beast.catalog()`](/guides/npcs-and-creatures/beasts-and-characters/#beasts), `"beast"`, then the game's wild and farm animals, `"wildlife"`, then its enemy creatures by their enemy id, `"enemy"`: spiders, trolls, wolves, the Inferius and Dugbogs. Each entry also gives the species' `colors`, whether it takes flight poses in the air, `canFly`, and the [attacks](/guides/npcs-and-creatures/beasts-and-characters/#animal-attacks) an enemy's body can play. An enemy creature's copy is its body without its AI, so it neither fights nor counts as an enemy.
 
 | Option | Meaning |
 | --- | --- |
-| `species` | Any species in [`Beast.catalog()`](/guides/npcs-and-creatures/beasts-and-characters/#beasts), such as `"Niffler"`, `"Hippogriff"` or `"KneazleOffspring"` |
+| `species` | Any species in `Player.animalForms()`, such as `"Niffler"`, `"KneazleOffspring"`, `"Owl"` or `"Troll_Forest"` |
 | `look` | `"species"`, the default, or `"cat"`, which dresses a Kneazle as the castle's grey cat |
 | `size` | The animal against its natural size: 1 by default, 2 for twice as big |
-| `color` | The coat: one of the species' `colors` in the catalog. The cat look has its own ten: `"Default"`, the castle cat's grey, and `"Variation1"` to `"Variation9"`, which are black, calico, orange, Siamese, Somali, spotted, striped, tortoiseshell and Turkish Van |
+| `color` | The coat: one of the species' `colors` in `Player.animalForms()`. The cat look has its own ten: `"Default"`, the castle cat's grey, and `"Variation1"` to `"Variation9"`, which are black, calico, orange, Siamese, Somali, spotted, striped, tortoiseshell and Turkish Van |
 | `gender` | `"male"` or `"female"` |
 
 ```js
@@ -220,9 +242,9 @@ Events.on("chatCommand", (player, message, command, args) => {
 
 Every client draws the same coat and sex. Left out, `color` and `gender` stay as they are when a call keeps the species and look, as one that only changes the size does. For a new animal, the server picks a coat on the game's own spawn odds, and the sex follows the player's own [`gender`](#house-and-gender).
 
-`setAnimalForm` throws a `RangeError` for a species the catalog does not list, for the cat look on anything but a Kneazle, for a colour the form does not have, for a `gender` other than the two, and for a size of 0 or less.
+`setAnimalForm` throws a `RangeError` for a species `Player.animalForms()` does not list, for the cat look on anything but a Kneazle, for a colour the form does not have, for a `gender` other than the two, and for a size of 0 or less.
 
-The player is still themselves under the beast. They move at a human's pace, and their collision, camera, hitbox and nametag are fitted to the animal. Their own game does not let them cast spells, and other players see no wand or held prop. A species that flies in the game, one with `canFly` in the catalog, takes its flight poses whenever the player is more than 1.2 m above the ground, but the form does not lift them there: see [Flying](#flying).
+The player is still themselves under the beast. They move at a human's pace, and their collision, camera, hitbox and nametag are fitted to the animal. Their own game does not let them cast spells, and other players see no wand or held prop. A species that flies in the game, one with `canFly` in `Player.animalForms()`, takes its flight poses whenever the player is more than 1.2 m above the ground, but the form does not lift them there: see [Flying](#flying).
 
 `getAnimalForm()` returns the `species`, the `look`, the `color` and `gender` worn, the `size` worn and the `scale`: how large the player is against a human. That scale is held to `setScale`'s range of 0.1 to 10. A size that would take it further is cut back to fit, and `size` reads back the size worn. [`setScale`](#size) and `getScale` keep working on the human meanwhile: a size set during the form is the one the player comes back at.
 
@@ -250,7 +272,7 @@ function setFlying(player, on) {
 Events.on("chatCommand", (player, message, command) => {
   if (command !== "fly") return;
   const form = player.getAnimalForm();
-  if (!form || !Beast.catalog().some((beast) => beast.id === form.species && beast.canFly)) {
+  if (!form || !Player.animalForms().some((info) => info.id === form.species && info.canFly)) {
     player.sendChat("Only a winged form can fly.");
     return;
   }
@@ -497,7 +519,7 @@ Events.on("loadingFinished", (player) => player.setWandGlow(HOUSE_GLOW[player.ho
 
 ## Hiding your own body
 
-On the client, `LocalPlayer.setVisibility(false)` hides the player's own body, wand and held prop on their screen only, for a first-person camera or a cutscene. Everyone else still sees them, unless the server hides them with `player.setVisible(false)`. It lasts through respawns and travel until you change it.
+On the client, `LocalPlayer.setVisible(false)` hides the player's own body, wand and held prop on their screen only, for a first-person camera or a cutscene. Effects attached with `Fx` stay visible. Everyone else still sees them, unless the server hides them with `player.setVisible(false)`, which `player.isVisible()` reads back. It lasts through respawns and travel until you change it or the connection closes. It returns `false` while the player has no character yet, and applies once one spawns. `LocalPlayer.setVisibility` is its older name.
 
 ## Player collision
 
@@ -524,4 +546,4 @@ House, size, disguise, animal form, props, cosmetics, a shoulder animal, a held 
 
 - [Inventory](/guides/players/inventory/) for the gear players wear.
 - [Join and spawn](/guides/players/join-and-spawn/) for the events around a visit.
-- [Beasts and characters](/guides/npcs-and-creatures/beasts-and-characters/#beasts) for the species an animal form can take.
+- [Beasts and characters](/guides/npcs-and-creatures/beasts-and-characters/#beasts) for the beasts an animal form can take, and the attacks an enemy form plays.
