@@ -1,6 +1,6 @@
 ---
 title: Game progress
-description: Keep what a player uncovers in the game's own world between visits, the puzzles and story beats its save data records, the beacons such as Merlin trials they complete, the fog they clear from the world map and the Floo flames they light, and give it all back when they return.
+description: Keep what a player uncovers in the game's own world between visits, the puzzles and story beats its save data records, the beacons such as Merlin trials they complete, the fog they clear from the world map and the Floo flames they light, give it all back when they return, and send owl post of your own and follow which letters they read.
 sidebar:
   order: 341
 ---
@@ -86,6 +86,25 @@ Events.on("playerConnected", async (player) => {
 ## Floo flames
 
 The Floo flames a player lights are progress too, and they are kept the same way: save what `playerFastTravelUnlocked` reports and light the flames again with `player.setFastTravelUnlocked`. [Floo flames](/guides/players/travel/#floo-flames) covers it, along with `playerFastTravelRequest` for refusing a fast travel the player picks on their map.
+
+## Owl post
+
+A client script can send the local player owl post of its own. `Mail.compose(body, options)` delivers a real owl letter with your text, a sender's name and a portrait, and the letter is listed in the Field Guide with the game's own. `options.from` names the sender, the player's own character name by default, and `options.anonymous` overrides it. The other options, `key`, `live`, `silent` and `read`, are in the reference. `compose` writes to the game's save state.
+
+`Mail.status()` reads the post back as text: the unread count and the sizes of the inbox and the archive. `Mail.inboxStates()` returns JSON text listing every letter, archived ones included, as `{ key, read, archived }`.
+
+The game keeps whether a letter was read only for the session. To keep it past a rejoin, save it yourself: `mailRead(key, sender)` fires on the client as the player reads a letter, theirs or the game's, with the sender's id rather than their display name. It does not fire for a letter that loads, is restored or is composed already read.
+
+```js
+// client/main.js
+Events.on("post:letter", (letter) => {
+  Mail.compose(letter.body, { from: letter.from });
+});
+
+Events.on("mailRead", (key, sender) => {
+  Events.emitServer("post:read", { key, sender });
+});
+```
 
 ## What a client can claim
 
