@@ -1,6 +1,6 @@
 ---
 title: Camera
-description: Take over the player's view with a camera of your own, move it in shots, paths and orbits, steer it with the mouse, fade the screen, and hand the view back, or move the game's own camera back and free it on a broom.
+description: Take over the player's view with a camera of your own, move it in shots, paths and orbits, steer it with the mouse, fade the screen, and hand the view back; find where a world point sits on screen; or change the game's own camera, moving it back, widening its field of view, drawing the world further, switching to first person and freeing it on a broom.
 sidebar:
   order: 700
 ---
@@ -61,7 +61,7 @@ Moves, paths, orbits and `lookAt` need an active camera and return `false` witho
 
 `easing` is `"linear"`, `"smoothStep"`, `"easeIn"`, `"easeOut"` or `"easeInOut"`, the default. `Camera.pause()`, `Camera.resume()` and `Camera.stop()` control whatever is moving, and `stop` leaves the camera where it is.
 
-Nothing fires when a move ends. `Camera.playing` stays true while a move, path or orbit runs, so check it on a timer.
+Nothing fires when a move ends. `Camera.playing` stays true while a move, path or orbit runs, so check it on a timer. `Camera.paused` tells you whether motion is paused, and `Camera.state` returns all of it at once, with `pathIndex`, the keyframe a path is on, and `pathSize`, how many keyframes it has.
 
 ### Paths
 
@@ -174,11 +174,38 @@ function cutTo(view) {
 
 ## Shakes and other effects
 
-`Camera.playShake(classPath, { scale, space })` plays one of the game's camera shakes by its full class path, and `Camera.stopShakes()` stops them. `Camera.playAnimation`, `Camera.addLensEffect` and `Camera.addModifier` do the same for the game's camera animations, lens effects and modifiers. A modifier cannot be removed again.
+These play the game's own cooked camera assets, by their full paths:
+
+| Call | Does | Undo with |
+| --- | --- | --- |
+| `Camera.playShake(classPath, { scale, space })` | Plays a camera shake class; `scale` is its intensity, 1 by default, and `space` is `"camera"`, `"world"` or `"user"` | `Camera.stopShakes(immediate)` stops every shake |
+| `Camera.playAnimation(assetPath, options)` | Plays a camera animation asset | `Camera.stopAnimations(immediate)` stops every one |
+| `Camera.addLensEffect(classPath)` | Adds a lens effect class | `Camera.clearLensEffects()` clears every one |
+| `Camera.addModifier(classPath)` | Adds a camera modifier class | Nothing: a modifier cannot be removed again |
+
+`playAnimation` takes a playback `rate` and a `scale` for its intensity, both 1 by default, `blendIn` and `blendOut` times in seconds, and `loop` to repeat it.
+
+## Points on the screen
+
+`Camera.worldToScreen(point)` tells you where a world point lands in the view the player sees, as `{ x, y }` fractions of the view from its top-left corner, each from 0 to 1. It returns `null` when the point is behind the camera or outside the view. Multiply the fractions by a page's `innerWidth` and `innerHeight` to pin an element of a [web view](/guides/user-interface/web-views/) over the point.
+
+The answer changes as the camera moves, so read it every frame for a label that stays on its point. Here a full-screen view gets the chest's place on screen about sixty times a second, and the page moves its marker there, or hides it on `null`:
+
+```js
+// client/main.js
+const overlay = Web.createView("fw://resources/treasure/ui/marker.html");
+const chest = new Vector3(15200, -3400, 250);
+
+setInterval(() => {
+  Web.emit(overlay, "marker:move", Camera.worldToScreen(chest));
+}, 16);
+```
+
+`Camera.screenToRay(x, y)` goes the other way: it takes a point of the view in the same fractions and returns the world ray through it, as an `origin` just in front of the camera and a unit `dir`, or `null` when there is no view. `Camera.screenToRay(0.5, 0.5)` is the ray through the centre of the view, ready for a [line trace](/guides/world/line-traces/).
 
 ## The game's own camera
 
-These calls change the game's third-person camera, not your custom one. Like the custom camera, they belong to the client rather than to your resource, so what you set stays when your resource stops: set it back yourself as it stops. It also lasts through respawns and travel.
+These calls change the game's own camera, not your custom one. Like the custom camera, they belong to the client rather than to your resource, so what you set stays when your resource stops: set it back yourself as it stops. The distance scale also lasts through respawns and travel.
 
 ### Distance
 
@@ -194,6 +221,32 @@ Events.on("lookout:leave", () => Camera.setDistanceScale(1));
 ```
 
 A player in an [animal form](/guides/players/appearance/#animal-forms) larger than a human has their camera moved back for its size without any script, the way the game frames a graphorn when a player rides one. Your factor multiplies the form's, and `getDistanceScale()` reads only yours.
+
+### Field of view
+
+`Camera.setFovOffset(degrees)` widens the game's camera by that many degrees, or narrows it with a negative number, on top of the player's own Field of View option. It is held between -30 and 60 and returns the offset it kept. The player's saved option does not change, and the game's own zooms, such as aiming and sprinting, still play around your offset. `Camera.getFovOffset()` reads it back, and 0 restores the player's view. A custom camera has its own lens instead: see [Lens](#lens).
+
+### View distance
+
+`Camera.setViewDistanceScale(scale)` scales how far the world draws for the player, as a factor on their own View Distance quality setting. It is held between 0.25 and 10 and returns the factor it kept, and `Camera.getViewDistanceScale()` reads it back. It moves the distance at which objects swap to less detail or stop drawing; it does not load any more of the world. 1 restores it.
+
+```js
+// client/main.js
+// From the top of the tower, the valley should not fade out halfway.
+Events.on("tower:top", () => Camera.setViewDistanceScale(3));
+Events.on("tower:leave", () => Camera.setViewDistanceScale(1));
+```
+
+### First person
+
+`Camera.setFirstPerson(true)` shows the game's camera from the player's eyes, and `Camera.getFirstPerson()` reads it back; it is off by default and returns the setting it kept. The view sits on the eyes and turns about them as a head does, eased so the run cycle does not shake it, and pitches up to 85 degrees up and down. It is still the game's camera, so looking around, aiming and riding a broom work as before.
+
+The player's own head and hair are hidden for them alone, and still cast their shadow; a hood or hat loses the part on the head. A custom camera shows them again. The game has no first-person animations, so the body still turns towards where it walks.
+
+```js
+// client/main.js
+Key.bind("f4", () => Camera.setFirstPerson(!Camera.getFirstPerson()));
+```
 
 ### On a broom
 
