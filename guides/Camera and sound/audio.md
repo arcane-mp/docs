@@ -84,6 +84,8 @@ Wwise keeps events in soundbanks, and the game loads its banks as players move a
 
 `Audio.loadBank(name)` and `Audio.unloadBank(name)` load and unload a bank, on every client from the server or on one client from a client script. A bank of your own is a `.bnk` file that must be in the game's `Phoenix/Content/WwiseAudio/Windows/` folder on each player's machine.
 
+In a client script, `Audio.isBankLoaded(name)` tells you whether that client loaded a bank itself. The game loads and unloads its own banks with the area and reports none of them, so `false` does not mean an event cannot play.
+
 ## Music
 
 `Audio.setMusic(event, priority)` puts a track on the game's music stack, at `priority` 5 by default, which plays over the game's own score. `Audio.clearMusic(event)` takes it off, and whatever was underneath plays again. Only events that start a track work: most of the game's music events only switch the score between moods. A name you have cleared cannot be used again in the same session.

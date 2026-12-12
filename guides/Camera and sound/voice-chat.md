@@ -110,7 +110,7 @@ Events.on("voice:talking", (update) => {
 
 ## On the client
 
-A client's `Voice` controls the player's own voice chat:
+Players find their voice chat and microphone settings in the game's Settings, under the ArcaneMP category. A client's `Voice` controls the player's own voice chat from a script:
 
 | Call | Does |
 | --- | --- |
@@ -147,7 +147,7 @@ When the player says one, the client raises `incantation` with `{ id }` for each
 const WANTED = ["Expulso", "Wingardium"];
 Speech.listen(WANTED.filter((id) => Speech.incantations().includes(id)));
 
-Events.on("incantation", (spoken) => Events.emitServer("spell:spoken", spoken.id));
+Events.on("incantation", (spoken) => Events.emitServer("spell:spoken", spoken));
 ```
 
 An incantation forwarded to the server is the client's claim, like anything a client sends, so check it there before it does anything:
@@ -156,9 +156,9 @@ An incantation forwarded to the server is the client's claim, like anything a cl
 // server/main.js
 const SPOKEN = new Set(["Expulso", "Wingardium"]);
 
-Events.onClient("spell:spoken", (player, id) => {
-  if (typeof id !== "string" || !SPOKEN.has(id)) return;
-  player.sendChat(`You said ${id}.`);
+Events.onClient("spell:spoken", (player, spoken) => {
+  if (!spoken || typeof spoken.id !== "string" || !SPOKEN.has(spoken.id)) return;
+  player.sendChat(`You said ${spoken.id}.`);
 });
 ```
 

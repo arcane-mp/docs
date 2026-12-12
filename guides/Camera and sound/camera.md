@@ -30,7 +30,7 @@ function endShot() {
 }
 ```
 
-A transition takes a `duration`, and a `curve` of `"linear"`, `"cubic"`, `"easeIn"`, `"easeOut"`, `"easeInOut"` (the default) or `"preBlended"`. `Camera.restore(transition)` blends back to the player's own camera the same way.
+A transition takes a `duration`, and a `curve` of `"linear"`, `"cubic"`, `"easeIn"`, `"easeOut"`, `"easeInOut"` (the default) or `"preBlended"`. `exponent` shapes the ease curves, and `lockOutgoing` freezes the view you blend away from while the blend runs. `Camera.restore(transition)` blends back to the player's own camera the same way.
 
 ### One camera for every resource
 
@@ -145,7 +145,7 @@ It reads zero while your camera is not active, while the cursor shows, as it doe
 
 ## Lens
 
-`Camera.setLens(options)` changes the active camera's lens: `fov` is the horizontal field of view in degrees, between 0 and 180, and `focalLength`, `aperture` and `postProcessBlend` are there for cinematic shots. A view passed to `activate` or `animateTo`, or a keyframe, can carry a `lens` too. `Camera.lens` reads the lens back.
+`Camera.setLens(options)` changes the active camera's lens: `fov` is the horizontal field of view in degrees, between 0 and 180, and `focalLength`, `aperture` and `postProcessBlend` are there for cinematic shots. `projection: "orthographic"` drops the perspective, with `orthographicWidth` as the width of the view in world units. `aspectRatio` asks for a width-to-height ratio, which `constrainAspectRatio` enforces, and `useFovForLod` decides whether the field of view affects which level of detail objects draw at. A view passed to `activate` or `animateTo`, or a keyframe, can carry a `lens` too. `Camera.lens` reads the lens back.
 
 ```js
 // client/main.js
@@ -154,7 +154,7 @@ Camera.setLens({ fov: 30 });
 
 ## Fades
 
-`Camera.fade(options)` fades the screen to a colour, whether or not your camera is active. It goes from opacity `from` (0 by default) to `to` (1 by default) over `duration` seconds (1 by default), in black unless you give a `color` with components from 0 to 1.
+`Camera.fade(options)` fades the screen to a colour, whether or not your camera is active. It goes from opacity `from` (0 by default) to `to` (1 by default) over `duration` seconds (1 by default), in black unless you give a `color`, with components from 0 to 1 or as `"#RRGGBB"`. `fadeAudio: true` fades the game's sound with the picture.
 
 When a fade finishes, the screen clears again unless you pass `hold: true`. Fade out with `hold`, do what you need behind the curtain, then fade back in:
 
