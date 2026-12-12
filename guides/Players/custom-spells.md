@@ -126,9 +126,9 @@ Spells.define({
 
 ### Reading and removing spells
 
-`Spells.get(id)` returns one spell, matching the id whatever its case, or `null`. `Spells.list()` returns every one. A definition reads back as the server keeps it: the spells it names are spelled the game's way, `name` is filled in, `icon`, `incantation`, `category` and `record` are `null` where they are the base's, and `needsTarget` is `false` or `null` for the base's rule. Its `lock` is `Spell_` followed by its id.
+`Spells.get(id)` returns one spell, matching the id whatever its case, or `null`. `Spells.list()` returns every one. A definition reads back as the server keeps it: the spells it names are spelled the game's way, `name` is filled in, `icon`, `incantation`, `category` and `record` are `null` where they are the base's, and `needsTarget` is `false` for a spell that casts without a target, or `null` for the base's rule. Its `lock` is `Spell_` followed by its id.
 
-The server holds up to 32 defined spells, across every resource. They belong to the server, not to the resource that defined them, so they stay when it stops. Defining the same spell again when it starts back changes nothing.
+The server holds up to 128 defined spells, across every resource, and `define` throws once the table is full. They belong to the server, not to the resource that defined them, so they stay when it stops. Defining the same spell again when it starts back changes nothing.
 
 `Spells.remove(id)` removes a spell for players who join later. Players already connected keep it until they reconnect, so close its lock for them as well. It returns `false` for an id the server doesn't hold.
 
