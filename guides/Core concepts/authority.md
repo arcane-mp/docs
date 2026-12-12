@@ -32,7 +32,7 @@ Everything a client sends is a claim about its own game, and a modified client c
 | Input | What to know |
 | --- | --- |
 | `Events.onClient` payloads | Any shape and size, as often as the client likes. |
-| `playerDied`, `playerDowned`, `playerDownedEnd` | Sent over a dedicated channel that `Events.emitServer` cannot fake, but the client still decides when to send them. |
+| `playerDied`, `playerDowned`, `playerDownedEnded` | Sent over a dedicated channel that `Events.emitServer` cannot fake, but the client still decides when to send them. |
 | `npcDamaged` | Clamped and rate-capped by the server, but reported by the attacker's client. |
 | `playerInventoryChanged`, `playerInventoryNativeDelta` | The client's account of its game's inventory. Adopt a delta with `player.inventory.adoptNative()` only for items on an allowlist. |
 | `playerLocationChanged`, teleport and fast-travel completions | The client's account of where it is and how a request went. |
@@ -89,7 +89,7 @@ Events.onClient("shop:buy", (player, payload) => {
   player.inventory.give(payload.itemId, payload.count);
 });
 
-Events.on("playerDisconnect", (player) => lastPurchase.delete(player.id));
+Events.on("playerDisconnected", (player) => lastPurchase.delete(player.id));
 ```
 
 ## Knowing who a player is

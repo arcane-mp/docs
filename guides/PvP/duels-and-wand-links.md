@@ -40,7 +40,7 @@ Events.on("pvpDefeat", (victim, winner) => {
   endDuel(victim);
 });
 
-Events.on("playerDisconnect", (player) => endDuel(player));
+Events.on("playerDisconnected", (player) => endDuel(player));
 ```
 
 Turning health recovery off keeps a duellist from healing between spells. A pair ends by itself when either player leaves, but their opponent's recovery is yours to turn back on. The server holds at most 32 pairs, so check what `setPair` returns.

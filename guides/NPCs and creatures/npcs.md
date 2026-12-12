@@ -56,7 +56,7 @@ Some readings come back from the owner's client, about four times a second. `npc
 
 An NPC never gets its health back by itself, and its owner finishes off any NPC at or below 12% of its max health. A `setHealth` that low kills it, and that death counts as the last hit's.
 
-`forceTarget` does nothing on a dormant or dead NPC, and waits while the NPC's AI is paused. When the forced player is more than 55 m from the owner's player, the NPC moves to the forced player's client until the force ends. A force is not cleared when its player disconnects, so release it yourself in `playerDisconnect`. Read `targetPlayerId` to see whether it held.
+`forceTarget` does nothing on a dormant or dead NPC, and waits while the NPC's AI is paused. When the forced player is more than 55 m from the owner's player, the NPC moves to the forced player's client until the force ends. A force is not cleared when its player disconnects, so release it yourself in `playerDisconnected`. Read `targetPlayerId` to see whether it held.
 
 `launch` returns `false` for a dormant NPC; `true` means it was sent. Pass `{ overrideXY: true }` or `{ overrideZ: true }` to replace the NPC's own speed instead of adding to it, and `{ space: "local" }` to launch along its own facing.
 

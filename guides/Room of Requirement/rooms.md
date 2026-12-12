@@ -21,7 +21,7 @@ function roomOf(player) {
   return `room:${player.id}`;
 }
 
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   const id = roomOf(player);
   if (Sanctuary.revision(id) === null) Sanctuary.load(id, EMPTY_ROOM);
   Sanctuary.setDestination(player, id);

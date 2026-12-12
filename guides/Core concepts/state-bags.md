@@ -15,7 +15,7 @@ Only the server writes. `set` stores a value and returns `true` when it changed,
 
 ```js
 // server/main.js
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   player.state.set("team", "gryffindor");
   player.state.set("score", 0);
 });

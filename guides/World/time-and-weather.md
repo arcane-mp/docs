@@ -106,7 +106,7 @@ A change unfurls the new house's banners in place, with the game's own reveal. E
 
 ```js
 // server/main.js
-Events.on("housePointsChange", (house, points, previous) => {
+Events.on("housePointsChanged", (house, points, previous) => {
   // The first house to reach 500 points wins the cup.
   if (previous < 500 && points >= 500 && World.greatHallBanners === "game") {
     World.setGreatHallBanners(house);

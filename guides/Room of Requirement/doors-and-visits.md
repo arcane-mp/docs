@@ -55,7 +55,7 @@ Events.on("chatCommand", (player, message, command, args) => {
 });
 ```
 
-`roomOf` is the room id from [Rooms](/guides/room-of-requirement/rooms/#loading-a-room). Destinations, edit rights and door access belong to the player's connection, and are gone when they reconnect, so set them again on `playerConnect`.
+`roomOf` is the room id from [Rooms](/guides/room-of-requirement/rooms/#loading-a-room). Destinations, edit rights and door access belong to the player's connection, and are gone when they reconnect, so set them again on `playerConnected`.
 
 ## The door
 
@@ -119,7 +119,7 @@ Events.onClient("room:door", (player) => {
   if (id && Sanctuary.doorAccess(player) && Sanctuary.enter(player, id)) lastTrip.set(player.id, Date.now());
 });
 
-Events.on("playerDisconnect", (player) => lastTrip.delete(player.id));
+Events.on("playerDisconnected", (player) => lastTrip.delete(player.id));
 ```
 
 ### Keeping players out
@@ -128,7 +128,7 @@ The door is not a lock. Fast travel to the Room of Requirement ignores door acce
 
 ## Who is where
 
-`Sanctuary.inside(player)` returns the room a player is in, or `null`, and `Sanctuary.occupants(id)` lists the players in a room. `playerSanctuaryEnter` and `playerSanctuaryLeave` fire with the player and the room's id. Swapping rooms raises a leave for the old room and then an enter for the new one, and a player who disconnects inside a room leaves it before `playerDisconnect` fires.
+`Sanctuary.inside(player)` returns the room a player is in, or `null`, and `Sanctuary.occupants(id)` lists the players in a room. `playerSanctuaryEntered` and `playerSanctuaryExited` fire with the player and the room's id. Swapping rooms raises a leave for the old room and then an enter for the new one, and a player who disconnects inside a room leaves it before `playerDisconnected` fires.
 
 The server only knows a player is inside once their game has finished loading the room, so `inside` stays `null` through the loading screen.
 

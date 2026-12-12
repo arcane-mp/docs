@@ -82,7 +82,7 @@ Standing in a vivarium, a room's editors move beasts with the game's own beast s
 | `"free"` | A beast from the vivarium back to the wild. It leaves the room for good |
 | `"summon"` | A beast to the player, from any of the room's vivariums into the one they stand in |
 
-Each move is held in the player's game until the server answers. Only the room's [editors](/guides/room-of-requirement/rooms/#decorating) can move its beasts, and anyone else's move is refused before scripts hear of it. The server also checks that the player stands in the vivarium the move needs, that the beast lives in their room or, for a release, that their bag holds it, and that a vivarium the beast moves into has room. It rate-limits the requests each client sends. Then `vivariumMove(player, move)` fires. It runs synchronously, and a handler that returns `false` refuses the move: the beast stays where it was.
+Each move is held in the player's game until the server answers. Only the room's [editors](/guides/room-of-requirement/rooms/#decorating) can move its beasts, and anyone else's move is refused before scripts hear of it. The server also checks that the player stands in the vivarium the move needs, that the beast lives in their room or, for a release, that their bag holds it, and that a vivarium the beast moves into has room. It rate-limits the requests each client sends. Then `vivariumMoveRequest(player, move)` fires. It runs synchronously, and a handler that returns `false` refuses the move: the beast stays where it was.
 
 `move.room` is the room. `move.vivarium` is where the beast goes for a release or a summon, and where it lives for a take or a free. `move.beast` is the `Beast` moved, or `null` for a release, whose bag entry is `move.captured`. A released or summoned beast appears 2.5 m in front of the player, facing them. Each move that goes through raises `sanctuaryChanged` with the player as the editor.
 
@@ -90,7 +90,7 @@ This keeps beasts in their room: nobody frees one, and only the room's owner tak
 
 ```js
 // server/main.js
-Events.on("vivariumMove", (player, move) => {
+Events.on("vivariumMoveRequest", (player, move) => {
   if (move.kind === "free") {
     player.sendChat("The beasts here stay here.");
     return false;
@@ -108,7 +108,7 @@ A release takes the beast out of the player's [bag](/guides/npcs-and-creatures/c
 
 ```js
 // server/main.js
-Events.on("vivariumMove", (player, move) => {
+Events.on("vivariumMoveRequest", (player, move) => {
   if (move.kind === "release" || move.kind === "take") setTimeout(() => keepBag(player), 0);
 });
 ```

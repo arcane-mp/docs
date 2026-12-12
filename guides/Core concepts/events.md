@@ -147,15 +147,15 @@ The declarations type the handlers of the events in these tables, so an editor k
 | `resourceStart` | `(resourceName)` | A JavaScript resource starts |
 | `resourceStop` | `(resourceName)` | A JavaScript resource is about to stop |
 | `playerConnecting` | `(connection)` | A player asks to join, before they hold a slot; `connection.reject()` turns them away, and a returned promise delays admission until it settles |
-| `playerConnect` | `(player)` | A player connects |
-| `playerDisconnect` | `(player)` | A player disconnects |
+| `playerConnected` | `(player)` | A player connects |
+| `playerDisconnected` | `(player)` | A player disconnects |
 | `playerLocationChanged` | `(player, current, previous)` | A player's coordinate-space context becomes available, unavailable during world travel, or changes area, region, or confirmed destination; each location is a `PlayerLocation` object or `null` |
 | `chatMessage` | `(player, message)` | A player sends a normal chat message |
 | `chatCommand` | `(player, message, command, args)` | A player sends a slash command; `args` is a string array |
 | `consoleCommand` | `(command, args)` | The server console receives a command not handled internally |
 | `playerDied` | `(player)` | A player's native game state enters `IsDead` |
 | `playerDowned` | `(player)` | A player enters the near-death kneeling state |
-| `playerDownedEnd` | `(player)` | A player recovers from the downed state or respawns |
+| `playerDownedEnded` | `(player)` | A player recovers from the downed state or respawns |
 | `playerHoldEnded` | `(player, owner, reason)` | A server-owned hold ends; `reason` identifies why |
 | `playerHoldStrained` | `(player, owner, distanceCm)` | A held player continues reporting positions beyond the hold boundary |
 | `playerMoveEnded` | `(player, owner, reason)` | A `player.moveTo` or `player.follow` walk ends. See [Walking and seating players](/guides/players/walking-players/#when-a-walk-ends) |
@@ -169,11 +169,11 @@ The declarations type the handlers of the events in these tables, so an editor k
 | `playerInventoryUpdated` | `(player, items, revision)` | The authoritative inventory model changes, by a script or by gear and mounts the player changes in game |
 | `playerInventoryConsumed` | `(player, item, remaining)` | An accepted native consumable use updates authoritative inventory |
 | `playerAppearanceChanged` | `(player, look, revision)` | The server accepts a new look from the player's game or `player.setLook`; `look` is the checked [look](/guides/players/appearance/#the-look) and `revision` increases for the connection |
-| `playerTeleportComplete` | `(player, requestId, status, completion)` | A `player.teleport` request finishes; `completion` includes the normalized request, client-observed final transform, and ground-snap result |
-| `playerFastTravelComplete` | `(player, requestId, status)` | A `player.fastTravel` request finishes or times out |
+| `playerTeleportCompleted` | `(player, requestId, status, completion)` | A `player.teleport` request finishes; `completion` includes the normalized request, client-observed final transform, and ground-snap result |
+| `playerFastTravelCompleted` | `(player, requestId, status)` | A `player.fastTravel` request finishes or times out |
 | `playerFastTravelRequest` | `(player, request)` | A player picks a fast-travel destination on their map and their game holds the trip until the server answers; return `false` synchronously to refuse it. See [Travel between places](/guides/players/travel/) |
 | `playerFastTravelUnlocked` | `(player, unlock)` | The player's own game lit a Floo flame, as finding it does; `unlock.destinationId` is its id. Not raised for `player.setFastTravelUnlocked` or for flames already lit at load. See [Floo flames](/guides/players/travel/#floo-flames) |
-| `playerMapTravelComplete` | `(player, requestId, status, completion)` | A `player.travelToMap` or `player.travelToPlace` request finishes, once the player can play in the new map, or times out. See [Travel between places](/guides/players/travel/#loading-another-map) |
+| `playerMapTravelCompleted` | `(player, requestId, status, completion)` | A `player.travelToMap` or `player.travelToPlace` request finishes, once the player can play in the new map, or times out. See [Travel between places](/guides/players/travel/#loading-another-map) |
 | `npcDied` | `(npcId, enemyId, killerId, damagerIds)` | A server-spawned NPC dies; `killerId` is the last player to damage it, or `null`, and `damagerIds` every player who did. See [Fighting NPCs](/guides/pve/fighting-npcs/#damage-and-death) |
 | `npcDamaged` | `(npcId, attackerId, amount)` | A player reports damage to a server-spawned NPC |
 | `npcWaypoint` | `(npc, index, lap)` | An NPC on a path reaches `waypoints[index]`, before its wait; `lap` counts completed laps. See [Moving NPCs and creatures](/guides/npcs-and-creatures/movement/#path-events) |
@@ -197,8 +197,8 @@ The declarations type the handlers of the events in these tables, so an editor k
 | `arenaWaveCleared` | `(arenaId, wave)` | Every enemy of an arena's wave, reinforcements included, is dead |
 | `arenaCompleted` | `(arenaId, players)` | An arena's last wave is cleared; `players` stood in it |
 | `arenaEnded` | `(arenaId, reason)` | An arena ends, `"completed"`, `"abandoned"`, `"stopped"` or `"disabled"`, and its enemies despawn. See [Combat arenas](/guides/pve/arenas/#when-an-arena-ends) |
-| `zoneEnter` | `(zone, entity)` | An entity comes into a [zone](/guides/encounters/zones/) |
-| `zoneExit` | `(zone, entity, reason, entityId)` | An entity leaves a zone; `reason` is `"left"` or `"gone"` |
+| `zoneEntered` | `(zone, entity)` | An entity comes into a [zone](/guides/encounters/zones/) |
+| `zoneExited` | `(zone, entity, reason, entityId)` | An entity leaves a zone; `reason` is `"left"` or `"gone"` |
 | `doorUnlockRequest` | `(player, door)` | A player tries to open a lock the server holds shut, by key or Alohomora |
 | `doorUnlocked` | `(player, door)` | A player opens a lock by key or Alohomora; `door.shared` says whether the server now holds it unlocked for everyone. See [Doors](/guides/world/doors/#when-a-player-unlocks-a-door) |
 | `lootableTaken` | `(player, lootableId, items)` | A player takes a server lootable; `items` is what it gave them |
@@ -206,12 +206,12 @@ The declarations type the handlers of the events in these tables, so an editor k
 | `trainSpawned` | `(t)` | `World.hogwartsExpress.spawn` stands the [Hogwarts Express](/guides/world/hogwarts-express/) at `t` |
 | `trainStopped` | `(t)` | The train brakes to a stop at `t`, at the end of a `moveTo` or a `halt` |
 | `trainEnded` | `(reason)` | The train is gone; `reason` is `"end"` when a departure left the track, `"despawned"` after `despawn()` or a replacing `spawn()` |
-| `housePointsChange` | `(house, points, previous)` | A house's points change |
+| `housePointsChanged` | `(house, points, previous)` | A house's points change |
 | `housePointsRequest` | `(player, request)` | A player's game asks to change house points; return `false` synchronously to refuse it |
 | `sanctuaryChanged` | `(id, revision, editor)` | A [Room of Requirement](/guides/room-of-requirement/rooms/) room changes: an editor's edit, or its [vivarium beasts](/guides/room-of-requirement/vivariums/#saving-the-beasts); `editor` is `null` when no player changed it |
-| `playerSanctuaryEnter` | `(player, id)` | A player enters a room |
-| `playerSanctuaryLeave` | `(player, id)` | A player leaves a room |
-| `vivariumMove` | `(player, move)` | A room's editor moves a beast on the game's beast screens (release, take, free or summon), before it is applied; return `false` synchronously to refuse it. See [Vivarium beasts](/guides/room-of-requirement/vivariums/#moving-beasts) |
+| `playerSanctuaryEntered` | `(player, id)` | A player enters a room |
+| `playerSanctuaryExited` | `(player, id)` | A player leaves a room |
+| `vivariumMoveRequest` | `(player, move)` | A room's editor moves a beast on the game's beast screens (release, take, free or summon), before it is applied; return `false` synchronously to refuse it. See [Vivarium beasts](/guides/room-of-requirement/vivariums/#moving-beasts) |
 | `beastByproductRequest` | `(beast, player)` | A player collects a vivarium beast's byproduct and the harvest waits for the server; return `false` synchronously to refuse it. See [Vivarium beasts](/guides/room-of-requirement/vivariums/#collecting-the-byproduct) |
 | `beastByproductCollected` | `(beast, player, item, count)` | A harvest went through: `count` of `item` went into the player's inventory |
 | `beastBreedRequest` | `(player, mother, father)` | A room's editor breeds a pair at a breeding pen; return `false` synchronously to refuse it. See [Vivarium beasts](/guides/room-of-requirement/vivariums/#breeding) |
@@ -223,12 +223,12 @@ The declarations type the handlers of the events in these tables, so an editor k
 | `wandLinkEnded` | `(link, winner, reason)` | A [wand link](/guides/pvp/duels-and-wand-links/#wand-links) ends |
 | `entityStateChange` | `(entity, key, value, previous)` | A script writes or removes one key of an entity's state or of `World.state`; `value` is `undefined` for a removal |
 
-Some native server events originate in the connected player's game. The reserved `playerDied`, `playerDowned`, and `playerDownedEnd` messages use a dedicated native RPC and cannot be forged through `Events.emitServer`, but they are still client-authored observations. Location context, native inventory reports, request completions, and `npcDamaged` also cross the client/server boundary. Apply server-side validation appropriate to the consequences of the handler. In particular, adopt a `playerInventoryNativeDelta` with `player.inventory.adoptNative()` only under an explicit allowlist. `playerAppearanceChanged` is emitted after the server accepts and sanitizes an appearance, while `pvpHit` is a post-policy informational event; use `Pvp.setPolicy` to veto or reprice PvP hits.
+Some native server events originate in the connected player's game. The reserved `playerDied`, `playerDowned`, and `playerDownedEnded` messages use a dedicated native RPC and cannot be forged through `Events.emitServer`, but they are still client-authored observations. Location context, native inventory reports, request completions, and `npcDamaged` also cross the client/server boundary. Apply server-side validation appropriate to the consequences of the handler. In particular, adopt a `playerInventoryNativeDelta` with `player.inventory.adoptNative()` only under an explicit allowlist. `playerAppearanceChanged` is emitted after the server accepts and sanitizes an appearance, while `pvpHit` is a post-policy informational event; use `Pvp.setPolicy` to veto or reprice PvP hits.
 
 For example:
 
 ```js
-Events.on("playerConnect", (player) => {
+Events.on("playerConnected", (player) => {
   player.sendChat(`Welcome, ${player.nickname}!`);
 });
 
@@ -251,12 +251,12 @@ These events are delivered only inside the client runtime. Receiving a native cl
 | `resourceStop` | `(resourceName)` | A client JavaScript resource is about to stop |
 | `chatMessage` | `({ author, text, color })` | A chat message arrives from the server |
 | `chatSend` | `(text)` | The local player submits text through the chat overlay |
-| `spellCast` | `(spellPath)` | The local player casts a spell; the path identifies its spell record, or is the id of a [server-defined spell](/guides/players/custom-spells/#casting) |
+| `localSpellCast` | `(spellPath)` | The local player casts a spell; the path identifies its spell record, or is the id of a [server-defined spell](/guides/players/custom-spells/#casting) |
 | `playerRegionChanged` | `(region)` | The local player enters a named region |
 | `creatorChanged` | `(state)` | A creator session's selections change |
 | `abilityStatus` | `(handle)` | An ability the local player plays starts or settles |
 | `spellAssignment` | `({ source, loadout, slot })` | A spell is assigned to a slot, from the game's menu or a script |
-| `spellStopped` | `(spellPath)` | A [toggle spell](/guides/user-interface/keys-and-menus/#the-players-spells) the local player cast, Lumos or Disillusionment, goes off, by a recast or anything else; `spellPath` is what its `spellCast` named |
+| `localSpellStopped` | `(spellPath)` | A [toggle spell](/guides/user-interface/keys-and-menus/#the-players-spells) the local player cast, Lumos or Disillusionment, goes off, by a recast or anything else; `spellPath` is what its `localSpellCast` named |
 | `spellLoadoutChanged` | `(loadout, previous)` | The local player switches [spell sets](/guides/user-interface/keys-and-menus/#the-players-spells), 0 to 3, by F1 to F4, the mouse wheel, a controller or anything else |
 | `spellCooldownChanged` | `(spell, cooldown)` | One of the local player's spells goes on [cooldown](/guides/pvp/hits-and-defeat/#reading-cooldowns-on-the-client), comes off it (`null`), or moves other than by counting down |
 | `spellLearningFinished` | `(result)` | A spell lesson the resource started finishes; it grants no spell |
@@ -268,16 +268,16 @@ These events are delivered only inside the client runtime. Receiving a native cl
 | `dialogueMuted` | `(line)` | The server's [dialogue policy](/guides/camera-and-sound/audio/#the-games-own-dialogue) kept one of the game's spoken lines from starting on this client; raised on the next frame, for a [replacement](/guides/camera-and-sound/audio/#replacing-a-line) |
 | `pvpRelationChanged` | `(relation)` | The local player's [PvP relation](/guides/pvp/rules-and-relations/) to another player is resolved or changes |
 | `localDowned` | `()` | The local player kneels after a PvP defeat |
-| `localDownedEnd` | `({ wasDead })` | The local player gets up, from a kneel or a respawn |
+| `localDownedEnded` | `({ wasDead })` | The local player gets up, from a kneel or a respawn |
 | `anchorReleased` | `(reason, at)` | The local player's [seat anchor](/guides/players/walking-players/#seating-the-player) ends; `at` is the floor-level point they sat at |
 | `entityStateChange` | `(entity, key, value, previous)` | A replicated state write or removal arrives on the client; `value` is `undefined` for a removal |
 
 A `chatSend` handler may synchronously return `false` to prevent that line from being sent. An asynchronous return value cannot veto it.
 
-The spell-cast and region hooks are installed automatically when their native signatures are available. `spellCast` is the exact event name; there is no `spellCasted` event.
+The spell-cast and region hooks are installed automatically when their native signatures are available. `localSpellCast` is the exact event name; there is no `spellCasted` event.
 
 ```js
-Events.on("spellCast", (spellPath) => {
+Events.on("localSpellCast", (spellPath) => {
   console.log(`Local spell cast: ${spellPath}`);
 });
 ```

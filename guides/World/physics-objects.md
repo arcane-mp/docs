@@ -96,7 +96,7 @@ Events.onClient("ball:throw", (player, aim) => {
   ball.setVelocity((aim.x / length) * 2500, (aim.y / length) * 2500, (aim.z / length) * 2500);
 });
 
-Events.on("playerDisconnect", (player) => {
+Events.on("playerDisconnected", (player) => {
   if (carrierId !== player.id || !ball) return;
   carrierId = null;
   ball.detach();

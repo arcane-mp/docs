@@ -63,7 +63,7 @@ The server console takes commands, and these manage resources while the server k
 
 Restarting a resource restarts its client half for every player already connected: their clients download the changed files and run the new client scripts without reconnecting. Two things do not happen again:
 
-- `playerConnect` does not fire again for players who are already online. A resource that sets players up when they connect should also set up the players in `PlayerManager.getAll()` when it starts.
+- `playerConnected` does not fire again for players who are already online. A resource that sets players up when they connect should also set up the players in `PlayerManager.getAll()` when it starts.
 - Anything the resource kept only in memory is gone. The NPCs, beasts, world objects and other entities it created are destroyed when it stops, so they spawn fresh when it starts.
 
 ### When a reload fails

@@ -89,7 +89,7 @@ function keepBag(player) {
 Events.on("beastCaptured", (player) => keepBag(player));
 Events.on("beastReleased", (player) => keepBag(player));
 
-Events.on("playerConnect", async (player) => {
+Events.on("playerConnected", async (player) => {
   const saved = await loadBag(player);
   if (!saved || !player.connected) return;
   for (const beast of saved) Beast.giveCaptured(player, beast);
@@ -98,7 +98,7 @@ Events.on("playerConnect", async (player) => {
 
 `saveBag` and `loadBag` stand for your own store, such as the database behind [Persisting state](/guides/getting-started/first-resource/#persisting-state). Call `keepBag` after your own `giveCaptured` and `takeCaptured` calls too.
 
-A Room of Requirement's editors also move beasts between their bag and the room's vivariums with the game's beast screens: a release into a vivarium takes a beast out of the bag, and a take puts one in. These raise `vivariumMove` rather than `beastReleased` or `beastCaptured`, so save the bag after them as well, as [Vivarium beasts](/guides/room-of-requirement/vivariums/#beasts-and-the-bag) shows.
+A Room of Requirement's editors also move beasts between their bag and the room's vivariums with the game's beast screens: a release into a vivarium takes a beast out of the bag, and a take puts one in. These raise `vivariumMoveRequest` rather than `beastReleased` or `beastCaptured`, so save the bag after them as well, as [Vivarium beasts](/guides/room-of-requirement/vivariums/#beasts-and-the-bag) shows.
 
 ## Releasing beasts
 
