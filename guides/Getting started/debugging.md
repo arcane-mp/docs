@@ -1,6 +1,6 @@
 ---
 title: Debugging
-description: Where console output and errors go on the server and the client, what each kind of error does to a resource, and what to attach to a bug report.
+description: Where console output and errors go on the server and the client, what each kind of error does to a resource, how to show the engine's stat pages and read or set its console variables, how a client script keeps values on the player's PC and copies text to their clipboard, and what to attach to a bug report.
 sidebar:
   order: 130
 ---
@@ -58,7 +58,7 @@ try {
 | Where the error is thrown | What is logged | What happens next |
 | --- | --- | --- |
 | While the resource's scripts first run: a syntax error or a throw at the top level | A line starting `Failed to start` with the error | The resource does not start. |
-| Inside an event handler | `[my-gamemode] Event 'playerConnect' handler error:` and the stack | The resource keeps running. |
+| Inside an event handler | `[my-gamemode] Event 'playerConnected' handler error:` and the stack | The resource keeps running. |
 | Server: inside a timer or other callback, or a promise rejection nothing handles | `[my-gamemode] Runtime error: [uncaughtException]` or `[unhandledRejection]`, and the stack | The server applies the manifest's `errorBehavior`. |
 | Client: inside a timer callback | `Timer callback error:` and the stack, without the resource's name | The resource keeps running. |
 | Client: a promise rejection nothing handles | `Unhandled promise rejection:` and the rejected value, with no stack or resource name | The resource keeps running. |
@@ -104,6 +104,60 @@ Events.on("browserConsoleMessage", (event) => {
 ## Stuck controls
 
 A client script that stops while it holds the player's controls, for example after an error or a reload in the middle of a scripted scene, can leave input locked or a menu that will not open. Press **Ctrl+Shift+F10** to release every control lock and clear a stuck menu.
+
+## Engine stats and console variables
+
+Release clients have no console to type the engine's commands into, but a client script can run a few of them.
+
+`Game.showStat(page)` toggles one of the engine's on-screen stat pages for the local player, as the console's `stat` command does: `"fps"`, `"unit"` or `"unitgraph"`. A second call hides it again, and any page left on hides when the session ends. It returns `false` when there is no player controller yet, and throws a `RangeError` for any other page.
+
+```js
+// client/main.js
+// F8 shows and hides the frame rate while you test.
+Key.bind("f8", () => Game.showStat("fps"));
+```
+
+`Game.getConsoleVariable(name)` reads a numeric console variable of the client, such as `"r.ScreenPercentage"`. An unknown name reads `0`, and the call returns `null` when the engine cannot be asked.
+
+`Game.setConsoleVariable(name, value)` sets one of a fixed list of rendering variables: `t.MaxFPS`, `r.ScreenPercentage`, `r.MotionBlurQuality`, `r.DepthOfFieldQuality`, `r.BloomQuality`, `r.SceneColorFringeQuality`, `foliage.DensityScale` and `grass.DensityScale`. It throws a `RangeError` on any other name, and returns `false` when the command could not run. The value the session found is put back when it ends, so the player's own settings outlive your server.
+
+```js
+// client/main.js
+const before = Game.getConsoleVariable("r.MotionBlurQuality");
+if (Game.setConsoleVariable("r.MotionBlurQuality", 0)) console.log(`motion blur off, was ${before}`);
+```
+
+## Keeping values on the player's PC
+
+A client script can keep strings on the player's PC between sessions. `Game.setStored(key, value)` keeps a value, `Game.getStored(key)` reads it back, from an earlier session too, or returns `null`, `Game.removeStored(key)` drops one and returns `false` when there was none, and `Game.storedKeys()` lists your keys.
+
+What you keep belongs to your resource on this server: one file per server and resource, up to 1 MiB. A key is 1 to 256 bytes and a value up to 65536 bytes, so `JSON.stringify` anything that is not a string. `setStored` returns `false` when the player is not connected or the write failed, and throws a `RangeError` past these limits.
+
+```js
+// client/main.js
+const saved = Game.getStored("panel");
+const panel = saved ? JSON.parse(saved) : { x: 40, y: 40, collapsed: false };
+
+function savePanel() {
+  Game.setStored("panel", JSON.stringify(panel));
+}
+```
+
+The file sits on the player's PC, where they can read and change it. Keep choices there, such as where a panel sits, and never anything the server has to trust: that belongs in the server's own store, as [Persisting state](/guides/getting-started/first-resource/#persisting-state) describes.
+
+## Copying to the clipboard
+
+`Game.setClipboard(text)` puts plain text on the player's clipboard, replacing what was there, for something they will paste elsewhere, such as coordinates or an invite code. The text is up to 65536 characters. It returns `false` when the clipboard could not be written: another program holds it open, or there is no game window yet.
+
+```js
+// client/main.js
+Key.bind("f7", () => {
+  const pos = LocalPlayer.getPosition();
+  if (pos && Game.setClipboard(`${Math.round(pos.x)}, ${Math.round(pos.y)}, ${Math.round(pos.z)}`)) {
+    Game.notify("Position copied.");
+  }
+});
+```
 
 ## What to attach to a bug report
 
