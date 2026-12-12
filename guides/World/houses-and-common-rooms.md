@@ -111,7 +111,7 @@ let waitingAt = null;
 setInterval(() => {
   const entrances = World.commonRoomEntrances();
   const house = Object.keys(entrances).find((name) => entrances[name].near && !entrances[name].open) ?? null;
-  if (house && house !== waitingAt) Events.emitServer("commonRoom:arrived", house);
+  if (house && house !== waitingAt) Events.emitServer("commonRoom:arrived", { house });
   waitingAt = house;
 }, 500);
 ```
@@ -129,8 +129,9 @@ function barOwnCommonRoom(player) {
   if (player.house !== "Unaffiliated") player.commonRoomsBarred = [player.house];
 }
 
-Events.onClient("commonRoom:arrived", (player, house) => {
-  if (player.commonRoomsBarred.some((barred) => barred === house)) {
+Events.onClient("commonRoom:arrived", (player, payload) => {
+  const house = payload?.house;
+  if (typeof house === "string" && player.commonRoomsBarred.some((barred) => barred === house)) {
     player.sendChat("The entrance waits for a password. Say it with /password.");
   }
 });

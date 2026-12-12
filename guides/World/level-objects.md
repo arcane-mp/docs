@@ -1,6 +1,6 @@
 ---
 title: Level objects and Blueprints
-description: Hide the game's own placed furniture, props and walls for every player or for one virtual world, turn off the game's F prompts on chests, doors and benches, find the objects, seats and interaction points around a player, hear when a player presses F on one, and spawn a mod's Blueprints and meshes on one player's game.
+description: Hide the game's own placed furniture, props and walls for every player or for one virtual world, turn off the game's F prompts on chests, doors and benches, find the objects, seats and interaction points around a player, hear when a player presses F on one, keep the game's repairable objects broken or repaired alike for everyone, and spawn a mod's Blueprints and meshes on one player's game.
 sidebar:
   order: 517
 ---
@@ -64,6 +64,8 @@ Each object comes back as a `LevelObjectInfo`:
 
 `LevelObjects.objects(level)` lists every placed actor this client could hide in a loaded level, such as `"SUB_GEN_A_POP_One"`, a Hogsmeade house's furniture, and is empty while that level is not loaded. `LevelObjects.describe(key)` returns the object a key names, or `null` while its level is not loaded on this client.
 
+`World.isReady()` tells whether the playable world is ready on this client, and `World.currentLevelName()` returns the name of its current level. `World.setBoundaryPolicy(remove)` sets how this client enforces the game's boundary volumes, with `true` to remove them.
+
 ### What the player is looking at
 
 A hit from `World.lineTrace` carries `levelObject`, the key of the placed object it hit, or one instance's key on an instanced mesh. It is `null` for an entity, for characters and for anything spawned at runtime.
@@ -86,7 +88,7 @@ function pickLevelObject(range = 5000) {
 
 Key.bind("h", "down", () => {
   const key = pickLevelObject();
-  if (key) Events.emitServer("builder:hide", key);
+  if (key) Events.emitServer("builder:hide", { key });
 });
 ```
 
@@ -98,7 +100,8 @@ The server then decides whether to hide it, as the next section shows. [Line tra
 
 ```js
 // server/main.js
-Events.onClient("builder:hide", (player, key) => {
+Events.onClient("builder:hide", (player, payload) => {
+  const key = payload?.key;
   if (!isBuilder(player) || typeof key !== "string") return;
   if (!LevelObjects.hide(key)) player.sendChat("Nothing more can be hidden there.");
 });
@@ -202,7 +205,7 @@ A client raises `objectInteracted` when its player presses F on one of the game'
 ```js
 // client/main.js
 Events.on("objectInteracted", (interaction) => {
-  if (interaction.levelObject) Events.emitServer("touched", interaction.levelObject);
+  if (interaction.levelObject) Events.emitServer("touched", { key: interaction.levelObject });
 });
 ```
 
@@ -214,6 +217,47 @@ Events.on("objectInteracted", (interaction) => {
 | `position` | Where the object stands |
 
 It is the player's game reporting, so treat what it sends as a claim, as [Authority](/guides/core-concepts/authority/) explains.
+
+## Broken and repaired objects
+
+The game's repairable objects, such as statues and suits of armour, break and mend in each player's game separately. A client's `Breakables` applies one state for each that the server keeps. There is no server call for it, so your resource carries the state between clients and the server with its own events:
+
+```js
+// client/main.js
+Events.on("resourceStart", (resourceName) => {
+  if (resourceName !== "my-gamemode") return;
+  Breakables.arm();
+  Events.emitServer("repairs:sync");
+});
+
+Events.on("breakableState", (uid, state) => Events.emitServer("repairs:report", { uid, state }));
+Events.on("repairs:all", (states) => Breakables.applyStates(states));
+Events.on("repairs:state", (change) => Breakables.setState(change.uid, change.state));
+```
+
+```js
+// server/main.js
+const repairs = new Map();
+
+Events.onClient("repairs:sync", (player) => {
+  const states = [...repairs].map(([uid, state]) => ({ uid, state }));
+  player.emit("repairs:all", JSON.stringify(states));
+});
+
+Events.onClient("repairs:report", (player, change) => {
+  if (!change || typeof change.uid !== "number") return;
+  if (change.state !== "broken" && change.state !== "repaired") return;
+  repairs.set(change.uid, change.state);
+  Events.emitAllClients("repairs:state", { uid: change.uid, state: change.state });
+});
+```
+
+- `Breakables.arm()` watches the game's own repair-done and fully-broken events, and raises `breakableState(uid, state, cls)` when the local player breaks or repairs an object, with `state` `"broken"` or `"repaired"`. `Breakables.isInstalled()` tells whether that watch is live. The player's game reports it, so treat it as a claim.
+- `Breakables.setState(uid, state, instant)` records the server's state for one object and applies it if the object is loaded, with the game's repair animation unless `instant` is `true`. It is applied again whenever the object's part of the world streams in.
+- `Breakables.applyStates(states, instant)` records a whole list of `{ uid, state }`, applied instantly unless `instant` is `false`, and returns how many applied to loaded objects.
+- `Breakables.clear()` forgets every recorded state. `Breakables.rescan()` indexes every loaded part of the world again, applies what is recorded and returns how many states are recorded.
+
+`uid` is the game's own id for the object, the same on every client. `Breakables.list(radius)` lists the loaded repairables nearest first, or all of them with a `radius` of 0 or none, each with its `uid`, `name` and class, `cls`, whether it is `broken` or `repairing` now, its distance, `dist`, and its position.
 
 ## Blueprints on one player's game
 
