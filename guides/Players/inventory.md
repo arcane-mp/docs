@@ -1,6 +1,6 @@
 ---
 title: Inventory
-description: Give, take and move items in a server-owned inventory, change several things at once safely, save inventories between visits, adopt items the game hands out, use tools from a script, and decide how much gear a player holds and what its stats are worth.
+description: Give, take and move items in a server-owned inventory, change several things at once safely, change how many of an item one stack holds, find a mount's holders, save inventories between visits, adopt items the game hands out, use tools from a script, and decide how much gear a player holds and what its stats are worth.
 sidebar:
   order: 320
 ---
@@ -32,7 +32,7 @@ Each row in `list()` is an item:
 | `appearanceOverride` | Worn gear only: the gear id whose look it shows, as players choose in the Equipment menu, or `""` for its own |
 | `stats` | Gear only: the item's [roll](#gear-stats), or `null` until the player's game has reported it |
 
-`InventoryCatalog` describes every item the game knows: `InventoryCatalog.get(itemId)` returns its default holder, stack size and kind, `has(itemId)` tests an id, and `list(filter)` lists definitions, for example every consumable.
+`InventoryCatalog` describes every item the game knows: `InventoryCatalog.get(itemId)` returns its default holder, `maxStack` and kind, `has(itemId)` tests an id, and `list(filter)` lists definitions, for example every consumable. The server can raise or lower an item's stack size; see [Stack sizes](#stack-sizes).
 
 ## Changing
 
@@ -88,9 +88,37 @@ function buyEdurus(player) {
 }
 ```
 
+## Stack sizes
+
+Each item has a limit on how many of it one stack may hold, the game's own `MaxInventoryStack`, and the catalog's `maxStack` reads it. `InventoryCatalog.setMaxStack(itemId, max)` changes it for every player, from 1 to 1000000, and `null` gives the item back the game's own limit. `give`, `patch` and `replace` check the new limit, and every client's game takes the bigger stack too:
+
+```js
+// server/main.js
+InventoryCatalog.setMaxStack("LacewingFlies", 500);
+console.log(InventoryCatalog.get("LacewingFlies")?.maxStack); // 500
+```
+
+It applies to stacking items, of the kind `"item"`, and refuses gear, tools, mounts and Knuts. Lowering a limit keeps stacks already over it, but they cannot grow.
+
+## Mount holders
+
+Mounts sit in holders that come in pairs, one pair for each category of mount: a storage holder, and an active holder that the mount wheel reads. `move` of a mount into its active holder swaps the mount that was there back to storage.
+
+`InventoryCatalog.holderPair(holder)` takes either half of a pair, matched case-insensitively, and returns both as `{ storageHolder, activeHolder }`. It returns `null` for an ordinary holder. Use it to find the active holder for a mount's row:
+
+```js
+// server/main.js
+function slotMount(player, itemId) {
+  const row = player.inventory.list().find((item) => item.itemId === itemId && item.kind === "mount");
+  const pair = row ? InventoryCatalog.holderPair(row.holder) : null;
+  if (!row || !pair || row.holder === pair.activeHolder) return;
+  player.inventory.move(itemId, { fromHolder: row.holder, toHolder: pair.activeHolder });
+}
+```
+
 ## Saving inventories
 
-The server writes nothing to disk, so save the inventory whenever it changes and give it back when the player returns. `playerInventoryUpdated` fires with every row and the new revision after each change, and `replace` restores a saved list in one step, gear variations included. The changes include gear and mounts the player changes in game: identifying a piece, what they wear, their hood, the look a worn piece shows and the mount they have slotted. `player.inventory` still reads inside `playerDisconnect`, so a last save can run there. Restore it once the player's load screen is gone:
+The server writes nothing to disk, so save the inventory whenever it changes and give it back when the player returns. `playerInventoryUpdated` fires with every row and the new revision after each change, and `replace` restores a saved list in one step, gear variations included. The changes include gear and mounts the player changes in game: identifying a piece, what they wear, their hood, the look a worn piece shows and the mount they have slotted. `player.inventory` still reads inside `playerDisconnected`, so a last save can run there. Restore it once the player's load screen is gone:
 
 ```js
 // server/main.js
