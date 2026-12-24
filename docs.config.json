@@ -5,6 +5,8 @@
   "title": "ArcaneMP Scripting API",
   "tagline": "Build multiplayer game modes for Hogwarts Legacy with the ArcaneMP JavaScript runtime.",
   "accentColor": "#c9a227",
+  "logo": "src/assets/logo.png",
+  "branding": { "headerSubtitle": "Documentation", "background": "plain", "heroBadges": [], "principles": [] },
   "links": [
     { "label": "Guides", "url": "https://docs.arcane.mp/guides/overview/" },
     { "label": "Get started", "url": "https://docs.arcane.mp/guides/getting-started/first-resource/" },

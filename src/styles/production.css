@@ -1,3 +1,388 @@
+/* On wide screens, line the header up with the menu below it. */
+.mh-header.mh-header {
+  width: 100%;
+}
+
+.mh-header .mh-brand img {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+
+@media (min-width: 50.01rem) {
+  .mh-header .mh-brand-copy strong {
+    font-size: 1rem;
+  }
+}
+
+.mh-header .mh-brand-copy small {
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+/* Server and Client read as two tabs. */
+.mh-header .mh-target-switcher {
+  gap: 1.25rem;
+  margin-left: 1rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.mh-header .mh-target-switcher a {
+  padding: 0.4rem 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mh-header .mh-target-switcher a.active {
+  border-bottom-color: var(--mh-accent-bright);
+  color: var(--sl-color-white);
+  background: none;
+}
+
+/* Opaque, so the page does not show through while it scrolls. */
+header.header {
+  background-color: var(--sl-color-bg);
+  backdrop-filter: none;
+}
+
+/* Scroll bars: a thin rounded bar, without a track or arrows. In the panels it fades in under the pointer. */
+@property --docs-bar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+html {
+  --docs-bar: var(--sl-color-gray-5);
+}
+
+:is(.sidebar-pane, .right-sidebar) {
+  --docs-bar: transparent;
+  transition: --docs-bar 0.25s ease;
+}
+
+:is(.sidebar-pane, .right-sidebar):is(:hover, :focus-within) {
+  --docs-bar: var(--sl-color-gray-5);
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+::-webkit-scrollbar-thumb {
+  min-height: 3rem;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--docs-bar) content-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--sl-color-gray-4);
+}
+
+html::-webkit-scrollbar {
+  background: var(--sl-color-bg);
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--sl-color-gray-4) transparent;
+    scrollbar-width: thin;
+  }
+}
+
+.mh-header .mh-header-links a {
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* The light theme needs a darker gold to stay readable. */
+:root[data-theme="light"] {
+  --mh-accent-bright: #7a5f00;
+}
+
+/* Code blocks have one border, drawn by their frame. */
+.sl-markdown-content .expressive-code {
+  border: 0;
+}
+
+.sl-markdown-content .expressive-code pre {
+  border-radius: 0 0 0.35rem 0.35rem;
+}
+
+.sl-markdown-content .expressive-code .frame:not(.has-title, .is-terminal) pre {
+  border-radius: 0.35rem;
+}
+
+/* Links to the previous and next page */
+.mh-doc-footer .pagination-links a {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  box-shadow: none;
+  color: var(--sl-color-gray-3);
+  font-size: 0.875rem;
+}
+
+.mh-doc-footer .pagination-links .link-title {
+  font-size: 1.05rem;
+}
+
+/* Titles: smaller, with normal letter spacing. */
+.mh-page-title h1 {
+  max-width: none;
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.sl-markdown-content h2,
+.mh-section-heading h2 {
+  margin-top: 0;
+  font-size: 1.6rem;
+  letter-spacing: -0.015em;
+}
+
+.sl-markdown-content h3 {
+  font-size: 1.25rem;
+}
+
+.mh-title-meta .mh-authority-badge,
+.mh-section-heading .mh-eyebrow,
+.mh-home-hero .mh-eyebrow,
+.mh-home-meta:not(:has(span)),
+.mh-home-principles:not(:has(article)) {
+  display: none;
+}
+
+.mh-title-meta .mh-kind-badge,
+.mh-title-meta .mh-target-badge {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.mh-title-meta .mh-target-badge::before {
+  margin-right: 0.5rem;
+  content: "/";
+}
+
+/* Home page */
+.mh-home-hero {
+  padding: clamp(2.5rem, 5vw, 4rem) 0 0;
+}
+
+.mh-home-hero h1 {
+  max-width: none;
+  margin: 0 0 0.75rem;
+  font-size: clamp(2.2rem, 5vw, 3.25rem);
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.mh-home-hero .mh-home-tagline {
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+
+.mh-target-grid .mh-target-card {
+  min-height: 0;
+  padding: 1.25rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--sl-color-gray-6) 60%, transparent);
+}
+
+.mh-target-grid {
+  margin: 1.5rem 0 4rem;
+}
+
+.mh-target-grid .mh-target-card:hover {
+  transform: none;
+}
+
+.mh-target-card .mh-card-number {
+  display: none;
+}
+
+.mh-target-grid .mh-target-card h3 {
+  margin: 0 0 0.4rem;
+  font-size: 1.2rem;
+  letter-spacing: normal;
+}
+
+.mh-target-grid .mh-target-card p {
+  min-height: 0;
+}
+
+.mh-target-grid .mh-target-card strong {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+/* Lists in guides are plain lists. */
+.sl-markdown-content > ul:not(:where(.not-content *)) {
+  padding-left: 1.25rem;
+  list-style: disc;
+}
+
+.sl-markdown-content > ul:not(:where(.not-content *)) > li {
+  margin-top: 0.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.sl-markdown-content > ul:not(:where(.not-content *)) > li::marker {
+  color: var(--sl-color-gray-4);
+}
+
+/* The entries of an API overview are rows: name, then description. */
+body:has(.docs-start-api) .sl-markdown-content > ul:not(:where(.not-content *)) {
+  padding-left: 0;
+  border-top: 1px solid var(--sl-color-gray-5);
+  list-style: none;
+}
+
+body:has(.docs-start-api) .sl-markdown-content > ul:not(:where(.not-content *)) > li {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: 0.15rem 1.5rem;
+  align-items: baseline;
+  margin: 0;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--sl-color-gray-5);
+}
+
+body:has(.docs-start-api) .sl-markdown-content > ul > li > a {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+body:has(.docs-start-api) .sl-markdown-content > ul > li > a:hover {
+  text-decoration: underline;
+}
+
+.sl-markdown-content > ul > li > .docs-summary {
+  margin: 0;
+}
+
+/* Inline code */
+.sl-markdown-content :not(pre) > code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.25rem;
+  color: var(--sl-color-white);
+  background: color-mix(in srgb, var(--sl-color-gray-5) 60%, transparent);
+}
+
+/* API entries: a line above each member, its signature in one block, and quieter headings below it. */
+body:has(.mh-target-badge) .sl-heading-wrapper.level-h3 {
+  margin-top: 2.5rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--sl-color-gray-5);
+}
+
+body:has(.mh-target-badge) .sl-heading-wrapper.level-h2 + .sl-heading-wrapper.level-h3 {
+  margin-top: 1rem;
+  padding-top: 0;
+  border-top: 0;
+}
+
+body:has(.mh-target-badge) .sl-markdown-content h3 {
+  overflow-wrap: anywhere;
+  font-family: var(--sl-font-mono);
+  font-size: 1.15rem;
+  letter-spacing: normal;
+}
+
+body:has(.mh-target-badge) .sl-markdown-content hr {
+  display: none;
+}
+
+body:has(.mh-target-badge) .sl-heading-wrapper.level-h4 {
+  margin-top: 1.5rem;
+}
+
+body:has(.mh-target-badge) .sl-markdown-content h4 {
+  color: var(--sl-color-gray-3);
+  font-size: 0.95rem;
+}
+
+body:has(.mh-target-badge) .sl-markdown-content h5 {
+  font-family: var(--sl-font-mono);
+  font-size: 0.95rem;
+}
+
+/* A parameter: its name, type and description stay together. */
+body:has(.mh-target-badge) .sl-heading-wrapper.level-h5 {
+  margin-top: 1.25rem;
+}
+
+body:has(.mh-target-badge) .sl-heading-wrapper:is(.level-h4, .level-h5) + p,
+body:has(.mh-target-badge) .sl-heading-wrapper.level-h5 + p + p {
+  margin-top: 0.3rem;
+}
+
+body:has(.mh-target-badge) .sl-heading-wrapper.level-h4 + .sl-heading-wrapper.level-h5 {
+  margin-top: 0.6rem;
+}
+
+body:has(.mh-target-badge) .sl-markdown-content blockquote {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  background: var(--sl-color-gray-6);
+  font-family: var(--sl-font-mono);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+body:has(.mh-target-badge) .sl-markdown-content blockquote code {
+  padding: 0;
+  color: var(--sl-color-gray-2);
+  background: none;
+  font-size: inherit;
+}
+
+@media (max-width: 50rem) {
+  .mh-header .mh-brand-copy strong {
+    max-width: 6.5rem;
+    font-size: 0.9rem;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  /* Tables scroll sideways instead of squeezing their columns. */
+  .sl-markdown-content :is(th, td) {
+    min-width: 11rem;
+  }
+
+  body:has(.docs-start-api) .sl-markdown-content > ul:not(:where(.not-content *)) > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .tsd-signature-symbol {
   color: var(--mh-accent-bright);
 }
