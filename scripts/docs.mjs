@@ -4,6 +4,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { writeAiIndex } from "./ai_index.mjs";
 import { createPublicContract } from "./public_contract.mjs";
 import { syncContract } from "./sync_contract.mjs";
 
@@ -68,6 +69,7 @@ const generate = async (output) => {
   const manifestPath = path.join(output, "manifest.json");
   const siteManifest = JSON.parse(await readFile(manifestPath, "utf8"));
   siteManifest.sources.reference.revision = contractRevision;
+  await writeAiIndex({ root, contractRoot, output, siteUrl: siteManifest.renderer.siteUrl, basePath: siteManifest.renderer.basePath, version: contractVersion });
   siteManifest.sources.reference.channel = process.env.HOGMP_CONTRACT_CHANNEL ?? "testing";
   await writeFile(manifestPath, `${JSON.stringify(siteManifest, null, 2)}\n`);
 };
@@ -104,7 +106,7 @@ const serve = async () => {
       let body = await readFile(file);
       const extension = path.extname(file).toLowerCase();
       if (extension === ".html") body = Buffer.from(body.toString("utf8").replace("</body>", '<script>new EventSource("/__reload").onmessage=(event)=>{if(event.data==="reload")location.reload()}</script></body>'));
-      const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp" };
+      const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".md": "text/markdown; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".webp": "image/webp" };
       response.writeHead(200, { "Content-Type": types[extension] ?? "application/octet-stream" });
       response.end(body);
     } catch {
