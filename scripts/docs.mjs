@@ -5,6 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createPublicContract } from "./public_contract.mjs";
+import { addSearchMotion } from "./search.mjs";
 import { syncContract } from "./sync_contract.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -66,6 +67,7 @@ const generate = async (output) => {
   if (localCli) run(process.execPath, [path.resolve(localCli), ...args]);
   else run("pnpm", ["dlx", `@mafiahub/services-cli@${servicesCliVersion}`, ...args]);
   const manifestPath = path.join(output, "manifest.json");
+  await addSearchMotion({ root, output, basePath: process.env.HOGMP_DOCS_BASE_PATH ?? "/" });
   const siteManifest = JSON.parse(await readFile(manifestPath, "utf8"));
   siteManifest.sources.reference.revision = contractRevision;
   siteManifest.sources.reference.channel = process.env.HOGMP_CONTRACT_CHANNEL ?? "testing";
