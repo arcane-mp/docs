@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { watch } from "node:fs";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -51,6 +51,22 @@ const createRenderConfig = async (contractRoot) => {
   return { configPath, servicesCliVersion };
 };
 
+// Links to other sites open in a new tab, so readers keep their place in the docs.
+const openExternalLinksInNewTab = async (output) => {
+  const ownHosts = new Set(["docs.arcane.mp", new URL(process.env.HOGMP_DOCS_SITE_URL ?? "http://127.0.0.1:4321").host]);
+  const pages = (await readdir(output, { recursive: true })).filter((file) => file.endsWith(".html"));
+  for (const page of pages) {
+    const file = path.join(output, page);
+    const html = await readFile(file, "utf8");
+    const updated = html.replace(/<a (?![^>]*\btarget=)([^>]*\bhref="(https?:\/\/[^"]+)"[^>]*)>/g, (link, attributes, href) => {
+      if (!URL.canParse(href) || ownHosts.has(new URL(href).host)) return link;
+      const rel = /\brel=/.test(attributes) ? "" : ' rel="noopener"';
+      return `<a ${attributes} target="_blank"${rel}>`;
+    });
+    if (updated !== html) await writeFile(file, updated);
+  }
+};
+
 const generate = async (output) => {
   const contractRoot = await createPublicContract(await syncContract());
   const contractManifest = await readFile(path.join(contractRoot, "manifest.json"), "utf8").then(JSON.parse).catch(() => null);
@@ -70,6 +86,7 @@ const generate = async (output) => {
   siteManifest.sources.reference.revision = contractRevision;
   siteManifest.sources.reference.channel = process.env.HOGMP_CONTRACT_CHANNEL ?? "testing";
   await writeFile(manifestPath, `${JSON.stringify(siteManifest, null, 2)}\n`);
+  await openExternalLinksInNewTab(output);
 };
 
 const serve = async () => {
