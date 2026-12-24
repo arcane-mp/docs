@@ -1,0 +1,40 @@
+{
+  "steps": [
+    { "title": "Run a local server", "text": "Start a server on your own machine and join it.", "guide": "getting-started/local-server" },
+    { "title": "Write your first resource", "text": "Two small files, one for the server and one for the client.", "guide": "getting-started/first-resource" },
+    { "title": "Learn who decides what", "text": "What belongs on the server, and what a client may only ask for.", "guide": "core-concepts/authority" },
+    { "title": "Make both sides talk", "text": "Send events between the server and the players.", "guide": "core-concepts/events" }
+  ],
+  "tasks": [
+    { "title": "Welcome and spawn players", "guide": "players/join-and-spawn" },
+    { "title": "Add a chat command", "guide": "players/chat-and-commands" },
+    { "title": "Give and save items", "guide": "players/inventory" },
+    { "title": "Send players to another place", "guide": "players/travel" },
+    { "title": "Build a menu or a HUD", "guide": "user-interface/web-views" },
+    { "title": "React to a key", "guide": "user-interface/keys-and-menus" },
+    { "title": "Put a marker on the map", "guide": "user-interface/map-markers" },
+    { "title": "Spawn an enemy", "guide": "npcs-and-creatures/npcs" },
+    { "title": "Place objects and effects", "guide": "world/objects-and-effects" },
+    { "title": "Set the time and weather", "guide": "world/time-and-weather" },
+    { "title": "Write PvP rules", "guide": "pvp/rules-and-relations" },
+    { "title": "Find out why something fails", "guide": "getting-started/debugging" }
+  ],
+  "reference": {
+    "server": [
+      { "name": "Events", "text": "Know when something happens, and talk to the clients." },
+      { "name": "PlayerManager", "text": "Get everyone who is connected." },
+      { "name": "Player", "text": "Move, dress, message or change one player." },
+      { "name": "World", "text": "Set the time, the season and the weather." },
+      { "name": "NPC", "text": "Spawn enemies and control them." },
+      { "name": "WorldObject", "text": "Place objects in the world." }
+    ],
+    "client": [
+      { "name": "Events", "text": "Know when something happens, and talk to the server." },
+      { "name": "LocalPlayer", "text": "Read and control the player on this machine." },
+      { "name": "Web", "text": "Show your own menus and HUD as web pages." },
+      { "name": "Keybinds", "text": "Offer keys that players can change." },
+      { "name": "Hud", "text": "Show prompts, and hide parts of the game's HUD." },
+      { "name": "Camera", "text": "Move the view for a scene or a cutscene." }
+    ]
+  }
+}
