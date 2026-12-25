@@ -6,7 +6,6 @@
 .mh-header .mh-brand img {
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 50%;
 }
 
 @media (min-width: 50.01rem) {
@@ -115,6 +114,7 @@ html::-webkit-scrollbar {
 /* The light theme needs a darker gold to stay readable. */
 :root[data-theme="light"] {
   --mh-accent-bright: #7a5f00;
+  --sl-color-text-accent: var(--mh-accent-bright);
 }
 
 /* Code blocks have one border, drawn by their frame. */
