@@ -121,7 +121,7 @@ Events.onClient("party:waypoint", (player, waypoint) => {
   const at = valid ? { x: waypoint.x, y: waypoint.y, z: waypoint.z } : null;
   const payload = JSON.stringify({ playerId: player.id, name: player.nickname, waypoint: at });
   for (const member of partyMembers(player)) {
-    if (member !== player) member.emit("party:waypoint", payload);
+    if (member.id !== player.id) member.emit("party:waypoint", payload);
   }
 });
 ```
