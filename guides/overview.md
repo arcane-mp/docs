@@ -18,6 +18,7 @@ Use the navigation to browse the globals available to the selected environment. 
 
 - [Run a local server](/guides/getting-started/local-server/) — a server on your own machine to join and reload resources on while you work.
 - [Your first resource](/guides/getting-started/first-resource/) — the manifest, script roles, shipping Unreal content, load order, sharing code between resources, and cleaning up.
+- [Use an AI assistant](/guides/getting-started/ai-assistants/) — one link that gives an assistant the whole documentation, installing it as a skill, and checking the code it writes.
 - [Use TypeScript](/guides/getting-started/typescript/) — autocomplete and type checking for the whole API, in plain JavaScript or by compiling TypeScript.
 - [Debugging](/guides/getting-started/debugging/) — where output and errors go on each side, what an error does to a resource, the engine's stat pages and console variables, values kept on the player's PC, the clipboard, and what a bug report needs.
 
