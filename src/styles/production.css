@@ -579,6 +579,145 @@ body:has(.mh-target-badge) .sl-markdown-content blockquote code {
   color: var(--mh-accent-bright);
 }
 
+/* Home page: the sentence to give to an AI assistant, added by scripts/ai_index.mjs */
+.docs-ai {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+  align-items: center;
+  margin-top: 1.5rem;
+  color: var(--sl-color-gray-3);
+  font-size: 0.95rem;
+}
+
+.docs-ai p {
+  margin: 0;
+}
+
+.docs-ai code {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.35rem;
+  color: var(--sl-color-gray-2);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.docs-ai button {
+  min-width: 4.5rem;
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.35rem;
+  color: var(--sl-color-white);
+  background: none;
+  font: 500 0.875rem/1.4 var(--sl-font);
+  cursor: pointer;
+}
+
+.docs-ai button:hover {
+  border-color: var(--mh-accent-bright);
+}
+
+.docs-ai a {
+  color: var(--mh-accent-bright);
+}
+
 .mh-brand img {
   image-rendering: auto;
+}
+
+/* Home page and API overviews, filled in by scripts/navigation.mjs */
+.docs-start {
+  margin-top: 3rem;
+}
+
+.docs-steps,
+.docs-tasks {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-steps {
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  counter-reset: step;
+}
+
+.docs-tasks {
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+}
+
+.docs-steps li,
+.docs-tasks li {
+  margin: 0;
+}
+
+.docs-steps a,
+.docs-tasks a {
+  display: block;
+  height: 100%;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--sl-color-gray-5);
+  border-radius: 0.5rem;
+  color: var(--sl-color-white);
+  background: color-mix(in srgb, var(--sl-color-gray-6) 60%, transparent);
+  text-decoration: none;
+}
+
+.docs-steps a:hover,
+.docs-tasks a:hover,
+.docs-steps a:focus-visible,
+.docs-tasks a:focus-visible {
+  border-color: var(--mh-accent-bright);
+}
+
+.docs-steps strong,
+.docs-steps span {
+  display: block;
+}
+
+ol.docs-steps strong::before {
+  margin-right: 0.5rem;
+  color: var(--mh-accent-bright);
+  content: counter(step) ".";
+  counter-increment: step;
+}
+
+.docs-steps span,
+.docs-summary {
+  margin-top: 0.3rem;
+  color: var(--sl-color-gray-3);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.docs-summary {
+  display: block;
+}
+
+.docs-source {
+  color: var(--sl-color-gray-3);
+  font-size: 0.85rem;
+}
+
+.mh-page-title h1 small {
+  margin-left: 0.35rem;
+  color: var(--sl-color-gray-3);
+  font-size: 1rem;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+
+.docs-more {
+  margin-top: 1.25rem;
+}
+
+.docs-start-api {
+  margin-bottom: 2.5rem;
+}
+
+.docs-start-api a:not(.docs-steps a) {
+  color: var(--mh-accent-bright);
 }
