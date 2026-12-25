@@ -10,7 +10,8 @@
   "links": [
     { "label": "Guides", "url": "https://docs.arcane.mp/guides/overview/" },
     { "label": "Get started", "url": "https://docs.arcane.mp/guides/getting-started/first-resource/" },
-    { "label": "MafiaHub Framework", "url": "https://github.com/MafiaHub/Framework" }
+    { "label": "MafiaHub Framework", "url": "https://github.com/MafiaHub/Framework" },
+    { "label": "Use with AI", "url": "https://docs.arcane.mp/guides/getting-started/ai-assistants/" }
   ],
   "communityContent": {
     "repository": "https://github.com/arcane-mp/docs",
