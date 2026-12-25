@@ -148,9 +148,12 @@ export const writeAiIndex = async ({ root, contractRoot, output, siteUrl, basePa
     const pages = [...globals];
     if (types) pages.push({ name: "types", summary: "The types the other pages of this list use.", text: types });
     lines.push(`## ${label}`, "");
+    const sharedTypes = `<a href="${base}ai/shared-types/">Shared types</a>`;
+    const targetTypes = `<a href="${base}ai/${target}/types/">the ${escapeHtml(label)} types</a>`;
     for (const { name, summary, text } of pages) {
       const route = `ai/${target}/${name}/`;
-      await write(`${route}index.html`, htmlPage(`${name} - ${label}`, `<h1>${escapeHtml(name)} (${escapeHtml(label)})</h1>\n<p>Types that are not declared here are in <a href="${base}ai/shared-types/">Shared types</a>.</p>\n<pre>${escapeHtml(text)}</pre>`));
+      const elsewhere = types && name !== "types" ? `${targetTypes} or in ${sharedTypes}` : sharedTypes;
+      await write(`${route}index.html`, htmlPage(`${name} - ${label}`, `<h1>${escapeHtml(name)} (${escapeHtml(label)})</h1>\n<p>Types that are not declared here are in ${elsewhere}.</p>\n<pre>${escapeHtml(text)}</pre>`));
       lines.push(`- [${name}](${base}${route})${summary ? `: ${summary}` : ""}`);
     }
     lines.push("");
