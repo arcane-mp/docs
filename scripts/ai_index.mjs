@@ -41,13 +41,14 @@ const readGlobals = async (contractRoot, target) => {
   const types = [];
   const collect = (statements) => {
     for (const statement of statements) {
-      if (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) continue;
+      if (ts.isExportDeclaration(statement)) continue;
       if (ts.isModuleDeclaration(statement) && statement.name.text === "global" && statement.body && ts.isModuleBlock(statement.body)) {
         collect(statement.body.statements);
         continue;
       }
       const text = source.slice(statement.getFullStart(), statement.end).replace(/^\s*\n/, "").trimEnd();
-      if (ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
+      // The import gives some shared types another name, such as ServerEntity as BaseEntity.
+      if (ts.isImportDeclaration(statement) || ts.isInterfaceDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) {
         types.push(text);
         continue;
       }
