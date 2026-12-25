@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { watch } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createPublicContract } from "./public_contract.mjs";
 import { syncContract } from "./sync_contract.mjs";
@@ -13,10 +13,19 @@ const command = process.argv[2];
 const ignored = new Set([".cache", ".git", "dist", "node_modules"]);
 const targetName = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
-const run = (executable, args, options = {}) => {
-  const result = spawnSync(executable, args, { cwd: root, env: process.env, stdio: "inherit", ...options });
-  if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error(`${executable} exited with status ${result.status}`);
+// Asynchronous, so the preview keeps serving the current pages while the next ones are generated.
+const run = (executable, args) => new Promise((resolve, reject) => {
+  const child = spawn(executable, args, { cwd: root, env: process.env, stdio: "inherit" });
+  child.once("error", reject);
+  child.once("exit", (status) => (status === 0 ? resolve() : reject(new Error(`${executable} exited with status ${status}`))));
+});
+
+// On Windows, spawn cannot start pnpm's .cmd file by name, and the paths pnpm dlx creates are too long for the
+// generator, so run it through the npx that comes with Node.js.
+const runPackage = (spec, args) => {
+  if (process.platform !== "win32") return run("pnpm", ["dlx", spec, ...args]);
+  const npx = path.join(path.dirname(process.execPath), "node_modules", "npm", "bin", "npx-cli.js");
+  return run(process.execPath, [npx, "--yes", spec, ...args]);
 };
 
 const createRenderConfig = async (contractRoot) => {
@@ -63,8 +72,8 @@ const generate = async (output) => {
   const args = ["docs", "generate", "--config", configPath, "--out", output, "--content-root", root, "--content-revision", contentRevision, "--site-url", process.env.HOGMP_DOCS_SITE_URL ?? "http://127.0.0.1:4321", "--base-path", process.env.HOGMP_DOCS_BASE_PATH ?? "/"];
   if (contractVersion) args.push("--contract-version", contractVersion);
   const localCli = process.env.MAFIAHUB_SERVICES_CLI_ENTRYPOINT;
-  if (localCli) run(process.execPath, [path.resolve(localCli), ...args]);
-  else run("pnpm", ["dlx", `@mafiahub/services-cli@${servicesCliVersion}`, ...args]);
+  if (localCli) await run(process.execPath, [path.resolve(localCli), ...args]);
+  else await runPackage(`@mafiahub/services-cli@${servicesCliVersion}`, args);
   const manifestPath = path.join(output, "manifest.json");
   const siteManifest = JSON.parse(await readFile(manifestPath, "utf8"));
   siteManifest.sources.reference.revision = contractRevision;
@@ -102,6 +111,8 @@ const serve = async () => {
       if (!candidate.startsWith(`${path.resolve(current)}${path.sep}`)) throw new Error("unsafe path");
       const file = (await stat(candidate).catch(() => null))?.isFile() ? candidate : path.join(candidate, "index.html");
       let body = await readFile(file);
+      // The header links name the public site; keep them in the preview, where new pages already exist.
+      if (file.endsWith(".html")) body = Buffer.from(body.toString("utf8").replaceAll('href="https://docs.arcane.mp/', 'href="/'));
       const extension = path.extname(file).toLowerCase();
       if (extension === ".html") body = Buffer.from(body.toString("utf8").replace("</body>", '<script>new EventSource("/__reload").onmessage=(event)=>{if(event.data==="reload")location.reload()}</script></body>'));
       const types = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp" };
