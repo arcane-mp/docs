@@ -6,6 +6,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createPublicContract } from "./public_contract.mjs";
 import { syncContract } from "./sync_contract.mjs";
+import { improveNavigation } from "./navigation.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cache = path.join(root, ".cache");
@@ -92,6 +93,7 @@ const generate = async (output) => {
   else await runPackage(`@mafiahub/services-cli@${servicesCliVersion}`, args);
   const manifestPath = path.join(output, "manifest.json");
   const siteManifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  await improveNavigation({ root, output, basePath: siteManifest.renderer.basePath });
   siteManifest.sources.reference.revision = contractRevision;
   siteManifest.sources.reference.channel = process.env.HOGMP_CONTRACT_CHANNEL ?? "testing";
   await writeFile(manifestPath, `${JSON.stringify(siteManifest, null, 2)}\n`);
