@@ -10,11 +10,11 @@ Most mistakes in a resource log an error, and [Debugging](/guides/getting-starte
 | What you see | Section |
 | --- | --- |
 | A check on a player is never true, or a message meant for the others also reaches its sender | [Comparing two players](#comparing-two-players) |
-| `player.id` does not work as a virtual world number | [Using a player's id as a world](#using-a-players-id-as-a-world) |
+| A player sent to the world `player.id` is in another world | [Using a player's id as a world](#using-a-players-id-as-a-world) |
 | An object never appears, and the server logs nothing | [A mistyped model path](#a-mistyped-model-path) |
 | An NPC or object is missing in a dungeon or a private world | [An entity left in world 0](#an-entity-left-in-world-0) |
 | Code meant for the arrival runs before the player lands | [Acting before the player arrives](#acting-before-the-player-arrives) |
-| The ground disappears after a trip | [A camera left behind](#a-camera-left-behind) |
+| The ground disappears after a trip, and the player falls | [A camera left behind](#a-camera-left-behind) |
 | Signs and names show on top of your menu | [Labels over a page](#labels-over-a-page) |
 | A change to `package.json` does nothing | [Restarting after a manifest change](#restarting-after-a-manifest-change) |
 
@@ -45,7 +45,7 @@ An id lasts for one connection. To recognize a player who comes back, store thei
 
 ## Using a player's id as a world
 
-It is tempting to give each player a private world with `player.setVirtualWorld(player.id)`. World numbers stop at `4294967295`, which is the global world, and a player's id can be higher than that. Count your own worlds instead:
+It is tempting to give each player a private world with `player.setVirtualWorld(player.id)`. World numbers stop at `4294967295`, which is the global world, and a player's id can be higher than that. The call does not refuse it: the number wraps around, and the player lands in another world. Count your own worlds instead:
 
 ```js
 // server/main.js
@@ -103,7 +103,7 @@ async function sendToArena(player, spot) {
 
 ## A camera left behind
 
-The game loads the world around the camera, not around the player. If a camera you activated still shows the old place after a trip, the ground can disappear at the new one. Give the view back before you move the player:
+The game loads the world around the camera, not around the player. If a camera you activated still shows the old place after a trip, the ground at the new one can unload under the player, who then falls out of the world. Give the view back before you move the player:
 
 ```js
 // client/main.js
@@ -130,13 +130,15 @@ function setMenuOpen(view, open) {
 
 ```js
 // server/main.js
-const signs = []; // the labels your resource created
+const signs = []; // only labels that every player sees
 
 Events.onClient("menu:open", (player, payload) => {
   const open = payload?.open === true;
   for (const sign of signs) sign.setVisibleFor(player, !open);
 });
 ```
+
+Leave labels with a `showTo` or `hideFrom` list out of `signs`. `setVisibleFor(player, true)` also adds the player to `showTo` while it is set, and takes them off `hideFrom`, so closing the menu can show them a label meant for someone else.
 
 ## Restarting after a manifest change
 
