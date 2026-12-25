@@ -28,7 +28,8 @@
   };
 
   new MutationObserver(() => {
-    button.style.visibility = dialog.open && canMove() ? "hidden" : "";
+    // Hidden with opacity: the browser gives the focus back to this button, even when a second Esc closes the dialog at once.
+    button.style.opacity = dialog.open && canMove() ? "0" : "";
     if (dialog.open && canMove()) move(timing);
   }).observe(dialog, { attributeFilter: ["open"] });
 
@@ -42,8 +43,6 @@
       dialog.classList.remove("docs-closing");
       closing = false;
     }
-    // Closing gives the focus back to the button, which cannot take it while it is hidden.
-    button.style.visibility = "";
     close.call(dialog);
   };
   dialog.addEventListener("cancel", (event) => {
