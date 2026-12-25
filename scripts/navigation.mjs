@@ -36,6 +36,10 @@ const improveHome = async ({ output, base, steps, tasks }) => {
 
 const improveReference = async ({ output, base, target, entries }) => {
   const { children } = JSON.parse(await readFile(path.join(output, "api", `${target}.json`), "utf8"));
+  if (!children?.length) {
+    console.warn(`api/${target}.json has no entries, so the ${target} API overview is left as generated.`);
+    return;
+  }
   const summaries = new Map();
   for (const { name, comment, type, signatures } of children) {
     const parts = (comment ?? signatures?.[0]?.comment ?? type?.declaration?.comment)?.summary ?? [];
