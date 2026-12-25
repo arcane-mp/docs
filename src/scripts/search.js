@@ -42,6 +42,8 @@
       dialog.classList.remove("docs-closing");
       closing = false;
     }
+    // Closing gives the focus back to the button, which cannot take it while it is hidden.
+    button.style.visibility = "";
     close.call(dialog);
   };
   dialog.addEventListener("cancel", (event) => {

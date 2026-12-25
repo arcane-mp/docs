@@ -278,7 +278,8 @@ site-search dialog.docs-closing::backdrop {
 
 #starlight__search :is(.pagefind-ui__result-inner > .pagefind-ui__result-title, .pagefind-ui__result-nested):focus-within {
   background: var(--mh-accent-soft);
-  outline: 0;
+  outline: 2px solid var(--mh-accent-bright);
+  outline-offset: -2px;
 }
 
 #starlight__search .pagefind-ui__result-inner > .pagefind-ui__result-title::before {
@@ -327,6 +328,11 @@ site-search dialog.docs-closing::backdrop {
 #starlight__search .pagefind-ui__button:is(:hover, :focus-visible) {
   border-color: var(--sl-color-gray-5);
   background: var(--sl-color-gray-6);
+}
+
+#starlight__search .pagefind-ui__button:focus-visible {
+  outline: 2px solid var(--mh-accent-bright);
+  outline-offset: -2px;
 }
 
 /* Titles: smaller, with normal letter spacing. */
