@@ -15,7 +15,7 @@ A player hears someone talking when:
 - the two can see each other's [virtual worlds](/guides/core-concepts/virtual-worlds/), so separate worlds are separate conversations;
 - the talker is not muted, the listener is not deafened, neither has turned voice chat off, and the listener has not muted the talker.
 
-A voice is at full volume close by and fades to silence at the edge of its range. A talker also has to be near enough for the listener's game to have them loaded, so a range beyond that distance adds nothing. Each player hears at most six people at once.
+A voice is at full volume close by and fades to silence at the edge of its range. A talker also has to be near enough for the listener's game to have them loaded, so a range beyond that distance adds nothing. There is no limit on how many people a player hears at once.
 
 ## How far voices carry
 
