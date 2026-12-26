@@ -111,6 +111,24 @@ The join waits while a handler's promise is pending, so the check can call out t
 
 Client scripts run on the player's machine, so assume the player can read and change them. Keep prices, secrets and admin checks in `serverScripts`, which [never reach players](/guides/getting-started/first-resource/#what-reaches-the-player). A client script decides what its player sees; anything that should change the game is a request to the server.
 
+## What you send a client
+
+A player can read everything the server sends their client, even what your scripts and pages never show: event payloads, state bags, and whatever a client script passes to a web view. Leaving a field out of your menu does not hide it. Leave it out on the server, and send each player only what they may know:
+
+```js
+// server/main.js
+function sendPlayerList(player) {
+  const players = PlayerManager.getAll().map((other) => {
+    const entry = { id: other.id, name: other.nickname };
+    // Only staff learn who else is staff.
+    return isAdmin(player) ? { ...entry, staff: isAdmin(other) } : entry;
+  });
+  player.emit("players:list", JSON.stringify({ players }));
+}
+```
+
+The same goes for where a faraway player is, who reported whom, or what a locked chest holds. `Events.emitAllClients` reaches every player, so keep it for what everyone may know. In a [state bag](/guides/core-concepts/state-bags/#who-receives-a-key), the `"owner"` and `"server"` scopes keep a key from the other clients.
+
 ## Where to go next
 
 - [Events](/guides/core-concepts/events/) for the client/server bridge and the full event catalog.
