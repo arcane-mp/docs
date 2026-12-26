@@ -66,6 +66,10 @@ If a resource declares no `files`, the packager falls back to scanning the direc
 
 A resource can bring its own Unreal content. Put cooked `.pak` files in the resource's `paks` folder and they reach each player when they join, with no game restart and no CurseForge install. A pak stays mounted until the player's game exits, so it is still mounted when they leave your server.
 
+Keep each file in `paks` at 512 MB or less, and the whole folder under 2 GB. The server refuses anything larger when it starts, so split big content over several containers and several resources.
+
+A refusal does not stop the server. It logs the reason, `is larger than an entry may be` or `would be 2 GB or larger`, and keeps serving the package it built before, so players still see the old models. Read the server log whenever a change to your content does not show.
+
 ### Load order
 
 Resources are started in dependency order: the server topologically sorts them over `resourceDependencies`, so a library always starts before the resources that consume it. A missing required dependency is reported, a dependency cycle aborts the start, and a dependency marked `"optional": true` is skipped with a warning when it is absent.
