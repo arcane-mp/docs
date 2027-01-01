@@ -217,7 +217,7 @@ A client script can follow how the local player moves on their own, for a stamin
 | --- | --- | --- |
 | `localJumped` | `({ refused })` | On the frame a jump starts |
 | `localLanded` | `({ fallCm })` | When the player lands after a jump or a fall. `fallCm` is the drop from the highest point, the height the game's fall damage reads |
-| `localDodged` | `({ kind, refused })` | On the frame a dodge starts. `kind` is `"roll"`, `"combat"` for the combat dodge, or `"blink"` for the Swift talent's blink, which follows the roll its held press began |
+| `localDodged` | `({ kind, refused })` | On the frame a dodge starts. `kind` is `"roll"`, `"combat"` for the combat dodge, or `"blink"` for the Swift talent's blink, which follows the roll its held press began. The server can [hide the blink's smoke](/guides/players/appearance/#blink-smoke) |
 | `localSprintChanged` | `(sprinting, refused)` | When `LocalPlayer.isSprinting()` changes |
 
 `refused` is `true` when the player pressed the button while a script holds it off with `setJumpEnabled(false)`, `setDodgeEnabled(false)` or `setSprintEnabled(false)` (see [Jump, sprint and dodge](/guides/user-interface/keys-and-menus/#jump-sprint-and-dodge)), and nothing happened. A refused dodge has the `kind` `"roll"`, and a refused sprint leaves `sprinting` `false`. Jumps, landings and dodges never fire while the player is mounted, on a broom or in an animal form, and a jump or dodge never fires for an ability a script plays. Mounting, a broom or an animal form ends a sprint.

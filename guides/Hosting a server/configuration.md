@@ -46,6 +46,7 @@ Every key is optional: one you leave out takes its default. Restart the server a
 | `password` | `""` | Password players must enter to join. Empty lets anyone in. See [Passwords](#passwords). |
 | `package-secret` | `""` | Secret the resource package key is derived from. Empty uses `server-token`. With both empty, the key follows from the mod name alone and anyone can work it out. Changing it makes every player download your resources again. |
 | `download-url` | `""` | A web address players download resources from before your server, such as a CDN. See [Serve downloads from a CDN](#serve-downloads-from-a-cdn). |
+| `download-origin-secret` | `""` | Secret a cache sends to fetch resource files from your server by itself. Empty lets only connected players fetch them. See [Let a cache fetch the files](#let-a-cache-fetch-the-files). |
 
 ### Mod keys
 
@@ -84,6 +85,7 @@ Flags override the matching `server.json` keys for that run. A flag you do not p
 | `--password` | `password` | Join password |
 | `--package-secret` | `package-secret` | Secret the resource package key is derived from |
 | `--download-url` | `download-url` | Web address players download resources from first |
+| `--download-origin-secret` | `download-origin-secret` | Secret a cache sends to fetch resource files |
 | `-c`, `--config` | | Read a different configuration file instead of `server.json` |
 | `--help` | | Print the flags and exit |
 
@@ -192,9 +194,61 @@ Players normally download your resources from your server on its game port, over
 3. Upload each named file directly under the address, for example `https://cdn.example.com/my-server/<file name>`. Upload only these files, not the whole `.packages/` folder.
 4. After you change a resource or the package key, upload the new files as well. Players get anything you have not uploaded yet from your server.
 
+Every file name contains part of the file's hash, so a changed file gets a new name and an old copy is never served in its place. Before 1.21, resource packages were named `<resource>.fwpak` without a hash. If you uploaded files for an older release, upload the newly named ones after you update.
+
 Players send no login or token to this address, so anyone who has a file's address can download it, even if your server has a password. The host should also support range requests. Without them, a download that gets cut off starts that file again instead of resuming.
 
 The game checks each file's SHA-256 hash before using it. If the address fails or serves the wrong file, the game gets that file from your server instead, so keep the game port reachable over TCP.
+
+### Let a cache fetch the files
+
+Instead of uploading files, you can point `download-url` at a cache, such as nginx, that fetches what it is missing from your server. Set `download-origin-secret` to a long random value, and have the cache send it in the `X-Download-Token` header:
+
+```json
+{
+  "download-url": "http://cache.example.com/my-server",
+  "download-origin-secret": "a-long-random-value"
+}
+```
+
+This nginx configuration does that. It needs the slice module, which not every build has: `nginx -V` lists `--with-http_slice_module` when yours does. Replace the two host names, the port and the secret:
+
+```nginx
+proxy_cache_path /var/cache/nginx/game keys_zone=game:10m max_size=20g inactive=30d use_temp_path=off;
+
+server {
+    listen 80;
+    server_name cache.example.com;
+
+    location /my-server/ {
+        slice             4m;
+        proxy_cache       game;
+        proxy_cache_key   $uri$slice_range;
+        proxy_cache_valid 200 206 30d;
+        proxy_cache_lock  on;
+        proxy_set_header  Range $slice_range;
+        proxy_set_header  X-Download-Token "a-long-random-value";
+        proxy_pass        http://game.example.com:27015/files/;
+    }
+}
+```
+
+The cache fetches each file the first time a player asks for it, and a changed file under its new name, so there is nothing to upload or clear. The startup log still lists the files, and you can ignore it.
+
+The secret travels unencrypted between the cache and your server. It only opens the files any connected player can download, and players never receive it. As with a CDN, anyone who has a file's address can download it from the cache.
+
+## Telemetry
+
+A server with a `server-token` reports its own performance to MafiaHub once a minute, whether or not it is listed. MafiaHub uses the reports to see how a release behaves across servers and to draw performance charts in its dashboard. A server without a token reports nothing.
+
+| Reported | Not reported |
+| --- | --- |
+| How many players are online, the player slots, and how many connections were let in or refused | Player names, addresses and account ids |
+| How long ticks take, and the server's processor and memory use | Chat, scripts and logs |
+| Each resource's name, script time and memory use | The configuration file, the server's name and its password |
+| The Framework and ArcaneMP versions, the operating system, and whether the last run ended without shutting down | |
+
+MafiaHub recognises the server by its token. To tell a crash from a restart, the server keeps `telemetry_state_<port>.json` in its working directory. You can delete that file safely.
 
 ## Information API
 

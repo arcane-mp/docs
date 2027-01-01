@@ -43,7 +43,7 @@ const scoreboard = Web.createView("fw://resources/wand-shop/ui/scoreboard.html",
 | `visible` | `true` | Whether the view starts on screen. |
 | `focus` | `false` | Whether the view starts with the player's input. |
 
-`createView` throws if the view cannot be created. A page's background is transparent unless the page paints one, so only what it draws covers the game. Pages render without the GPU, so leave heavy animation and WebGL out.
+`createView` throws if the view cannot be created. A page's background is transparent unless the page paints one, so only what it draws covers the game. Pages are drawn on the GPU for most players, but on the CPU for some, such as those on older AMD drivers (see [Graphics trouble](/guides/hosting-a-server/player-guide/#graphics-trouble)), so leave heavy animation and WebGL out.
 
 `Web.showView` and `Web.hideView` put a view on and off screen, and `Web.isViewVisible(view)` tells you whether it is on screen now; it returns `false` for a view that does not exist or that another resource owns. `Web.resizeView` and `Web.setViewPosition` move it, and `Web.getScreenSize()` returns the screen's size in pixels. Resizing a full-screen view yourself stops it following the window.
 
@@ -113,6 +113,50 @@ A focused view receives all of the player's keyboard and mouse input, Escape inc
 - Do not focus a hidden view: it blocks the game's input with nothing on screen to click.
 - The Enter key reaches a page as a key press but types no character. Handle it in a `keydown` listener rather than relying on a form to submit itself.
 
+## The microphone and camera
+
+A page reaches the player's microphone and camera through the browser's own `navigator.mediaDevices.getUserMedia`. There is no separate ArcaneMP call for it. The first time, the game asks the player and names your resource. This page records five seconds and sends them to its script:
+
+```js
+// ui/recorder.js, loaded by the page, which has a button with the id "record"
+document.getElementById("record").addEventListener("click", async () => {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (error) {
+    callEvent("message:refused", JSON.stringify(error.name)); // "NotAllowedError" when the player says no
+    return;
+  }
+  const recorder = new window.MediaRecorder(stream, { mimeType: "audio/webm;codecs=opus", audioBitsPerSecond: 24000 });
+  const chunks = [];
+  recorder.ondataavailable = (event) => chunks.push(event.data);
+  recorder.onstop = () => {
+    stream.getTracks().forEach((track) => track.stop()); // or the microphone stays on
+    const reader = new window.FileReader();
+    reader.onload = () => callEvent("message:recorded", JSON.stringify(reader.result));
+    reader.readAsDataURL(new window.Blob(chunks, { type: "audio/webm" }));
+  };
+  recorder.start();
+  setTimeout(() => recorder.stop(), 5000);
+});
+```
+
+The player has three answers:
+
+| Answer | Lasts |
+| --- | --- |
+| **Allow** | Saved for your resource on this server |
+| **Never allow** | Saved for your resource on this server |
+| **Not now** | Until they leave the server |
+
+- No script can answer for the player, and `Game.setCursorPosition` does nothing while the game asks.
+- Players take back their answers in the [ArcaneMP settings](/guides/hosting-a-server/player-guide/#microphone-and-camera). A page that is using a device they take back is reloaded.
+- A "Recording..." sign shows for as long as a device is on, so stop the tracks as soon as you are done.
+- A page hears the microphone whether voice chat is on or not, and voice chat keeps sending meanwhile.
+- Recording the screen with `getDisplayMedia` is always refused, and so is a frame from another site.
+
+A recording is someone's voice. Tell players what you do with it, and keep it no longer than you need.
+
 ## Where a view may go
 
 Each view is locked to the origin of the address it was created with: its scheme, host and port. The view refuses to navigate to another origin, including through a redirect, and raises `browserResourceBlocked` with the reason `"cross-origin"`. It ignores `callEvent` from a page of another origin. To move a view to another origin on purpose, `Web.loadURL(view, url)` navigates it and locks it to the new one. Your `Web.on` handlers stay, but the page starts again, so wait for it to be ready again.
@@ -121,11 +165,17 @@ Pages cannot open popups or new windows; `browserPopup` reports the attempt with
 
 Every resource's pages share the one origin `fw://resources`, so they can read each other's files and browser storage. Keep nothing in a page that another resource must not see.
 
+## Pages that freeze or crash
+
+All of a resource's `fw://` pages run in one browser process, separate from other resources' pages. Opening more of them costs less memory than one process each, but a page that freezes also freezes the resource's other pages, and after a crash they all reload. Keep long calculations out of pages.
+
 ## Lifecycle events
 
 The resource that owns a view receives events about it, each with the view's id as `viewId`. Among them are `browserDocumentReady` when its page has loaded, `browserLoadingFailed` when a load fails, and `browserConsoleMessage` for what the page logs. [Events](/guides/core-concepts/events/#web-view-events) lists all of them, and [Debugging](/guides/getting-started/debugging/#web-views) covers reading a page's console.
 
 ## Drawing on objects
+
+To show a page on an entity in the world, such as a sign or a screen, use a [billboard](/guides/world/objects-and-effects/#pictures-and-pages-on-objects), which needs no view of its own.
 
 `Web.setViewOffscreen(view, true)` keeps a hidden view painting, so something else can sample it, such as a render target that draws the page onto an object in the world. A view that is merely hidden stops painting, and anything sampling it freezes. `Web.setViewOffscreen(view, false)` lets it stop again, and `Web.isViewOffscreen(view)` tells you whether a view keeps painting while hidden, `false` for a view that does not exist or is not yours.
 

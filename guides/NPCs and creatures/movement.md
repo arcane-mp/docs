@@ -228,12 +228,12 @@ Its gaits are fixed speeds: walk is 150 cm/s, jog 475 and sprint 700. Waypoints 
 
 | Waypoint field | Meaning |
 | --- | --- |
-| `speed` | The speed of the leg that arrives there, 20 to 1000 cm/s, instead of a gait |
+| `speed` | The speed of the leg that arrives there, 20 to 12000 cm/s, instead of a gait |
 | `yaw` | The heading to turn to while it waits there, in degrees; by default it keeps facing the way it walked |
 
 | Option | Meaning |
 | --- | --- |
-| `speed` | The speed of every leg that names none, 20 to 1000 cm/s, instead of `gait` |
+| `speed` | The speed of every leg that names none, 20 to 12000 cm/s, instead of `gait` |
 | `ground` | `"snap"`, the default, stands the body on the floor under it in each player's game, and uses the path's height where there is none; `"path"` follows the heights you gave |
 | `turnRate` | How fast it turns at corners and waits, 1 to 3600 degrees a second: 270 by default |
 
@@ -256,6 +256,28 @@ Events.on("characterWaypoint", (character) => {
 });
 ```
 
+To turn a character that is not on a path, set its `rotation`, such as `Quaternion.fromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)` for a quarter turn from the x axis. While a path runs, the path decides which way it faces.
+
+### On a broom
+
+`character.mountBroom(broomId)` seats a character on one of the game's flying brooms, and the paths you give it from then on go through the air, at the heights of their points. The rider faces along the path and leans into its turns:
+
+```js
+// server/main.js
+const racer = Character.create("racer-1", "GerboldOllivander", { x, y, z: z + 1500 });
+if (racer?.mountBroom("BP_FlyingBroomCapsule_EmberDash_C")) {
+  racer.moveAlong([
+    { x: x + 8000, y, z: z + 2000 },
+    { x: x + 8000, y: y + 6000, z: z + 2700 },
+    { x, y, z: z + 1500 },
+  ], { speed: 3500, turnRate: 180, loop: "loop" });
+}
+```
+
+Human ids and every `T3Student` id can ride. For any other id, and for a character attached to an object, `mountBroom` returns `false` and the server log says why. A `T3Student` is rebuilt on another body as it mounts, so call `mountBroom` right after `Character.create` to keep players from seeing the swap.
+
+Mounting ends the clip the character plays. `character.dismountBroom()` takes the broom away but leaves the path running, so stop or replace the path yourself.
+
 ### Following
 
 A character follows in straight legs the server lays one at a time, each ending `distanceCm` short of the target, and lays a new one as the target moves on. It rests inside `distanceCm` facing the target, and walks again once the target is 100 cm past that. Its legs are straight lines, as a path's are, so keep a follower where nothing stands between it and its target.
@@ -264,7 +286,7 @@ It waits where it is while the target is in another virtual world, on a broom or
 
 | Option | Meaning |
 | --- | --- |
-| `speed` | Its speed, 20 to 1000 cm/s, instead of `gait` |
+| `speed` | Its speed, 20 to 12000 cm/s, instead of `gait` |
 | `distanceCm` | How near it rests, 100 to 3000 cm: 200 by default |
 | `ground`, `turnRate` | As on a path |
 

@@ -80,12 +80,12 @@ Both apply at once, mounted or not, and last through respawns and travel. `null`
 | --- | --- |
 | `Broom.setMaxHeight(z)` | Caps how high the broom can climb, as a world height; `clearMaxHeight()` lifts it |
 | `Broom.setInputDisabled(disabled)` | Stops the rider steering |
-| `Broom.setForceLand(forceLand)` | Brings the broom down |
+| `Broom.setForceLand(forceLand)` | Brings the broom down and lands the rider. A rider [kept on the broom](#keeping-a-rider-on-the-broom) only comes down to hover near the ground |
 | `Broom.addBoost(fraction)` | Fills part of the boost meter; `boost()` and `inTurbo()` read it |
 | `Broom.setCastingAllowed(allowed)` | Lets the rider cast spells other than heavy ones while flying |
 | `Broom.teleport(position, { yaw, resetCamera })` | Moves a rider and stops them dead; `false` when something is in the way at the destination |
 
-These belong to the client, not to your resource, and stay until something changes them. `Broom.resetOverrides()` undoes every one of them set through `Broom`, so call it when your game ends and as your resource stops.
+These belong to the client, not to your resource, and stay until something changes them. `Broom.resetOverrides()` undoes every one of them set through `Broom`, and gives back your resource's hold from `setDismountEnabled`, so call it when your game ends and as your resource stops.
 
 A knock out of the sky, without dismounting:
 
@@ -100,6 +100,20 @@ Events.on("broom:stun", () => {
   }, 3000);
 });
 ```
+
+### Keeping a rider on the broom
+
+`Broom.setDismountEnabled(false)` keeps the player from getting off, whatever key or button they use for it. It applies to the broom they ride now and any they mount later, until you call `Broom.setDismountEnabled(true)`. It returns `false` when the player's version of the game does not support it.
+
+```js
+// client/main.js
+Events.on("match:start", () => Broom.setDismountEnabled(false));
+Events.on("match:end", () => Broom.setDismountEnabled(true));
+```
+
+Each resource has its own hold, and the player stays on the broom while any resource keeps one. Your hold ends by itself when your resource stops or the player disconnects.
+
+`Broom.canDismount()` reads `false` during a hold. `Broom.dismount()` still takes the player off, and so does a cutscene that needs them on foot. After `setForceLand(true)` a held rider hovers near the ground, and gets off once no resource holds them.
 
 ## Aiming from a broom
 

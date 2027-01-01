@@ -76,6 +76,22 @@ Events.on("worldEventStarted", (spotId, kind) => {
 });
 ```
 
+## The giant squid
+
+The giant squid that surfaces in the Black Lake is started with `World.startEvent(name, position)`, not with `WorldEvents`. It has no spot in `WorldEvents.getAll()`, no enemies and no cooldown, and it raises none of the events above.
+
+```js
+// server/main.js
+Events.on("chatCommand", (player, message, command) => {
+  if (command !== "squid") return;
+  World.startEvent("WE_FROM_THE_DEPTHS", player.position);
+});
+```
+
+The squid surfaces at the game's own spot nearest to `position`, which must be within that spot's reach: 120 to 350 m, depending on the spot. It starts 4 seconds after the call, at the same moment for every player in reach. A player who arrives or joins after that does not see it. A new call replaces one that has not started yet.
+
+`startEvent` returns `false` for an unknown name. `true` does not mean that a spot is near enough, so pick a position by the lake. `"WE_FROM_THE_DEPTHS"` is the only event it takes. Outside story co-op, players' games never start the squid by themselves.
+
 ## What world events pay
 
 `WorldEvents.setRewardPolicy(policy)` sets the [reward policy](/guides/pve/rewards-and-loot/) for every world event's enemies, falling back to `NPC.setDefaultRewardPolicy`, and `WorldEvents.getRewardPolicy()` reads it back. There is one policy for all of them.
