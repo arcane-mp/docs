@@ -20,7 +20,7 @@ Use the navigation to browse the globals available to the selected environment. 
 - [Your first resource](/guides/getting-started/first-resource/) — the manifest, script roles, shipping Unreal content, load order, sharing code between resources, and cleaning up.
 - [Use an AI assistant](/guides/getting-started/ai-assistants/) — one link that gives an assistant the whole documentation, installing it as a skill, and checking the code it writes.
 - [Use TypeScript](/guides/getting-started/typescript/) — autocomplete and type checking for the whole API, in plain JavaScript or by compiling TypeScript.
-- [Debugging](/guides/getting-started/debugging/) — where output and errors go on each side, what an error does to a resource, the engine's stat pages and console variables, values kept on the player's PC, the clipboard, and what a bug report needs.
+- [Debugging](/guides/getting-started/debugging/) — where output and errors go on each side, what an error does to a resource, the engine's stat pages and console variables, measuring the frame rate, values kept on the player's PC, the clipboard, and what a bug report needs.
 - [Common mistakes](/guides/getting-started/common-mistakes/) — mistakes the server does not report: comparing player handles, mistyped model paths, entities left in world 0, acting before a player arrives, and labels over a page.
 
 **The ideas everything builds on:**
@@ -37,7 +37,7 @@ Use the navigation to browse the globals available to the selected environment. 
 - [Walking and seating players](/guides/players/walking-players/) — walking players to a point or after another player, crouching them or dropping them limp, seating them, landing a scripted flight, and following the local player's jumps, dodges and sprints.
 - [Chat and commands](/guides/players/chat-and-commands/) — sending chat, taking over the chat relay, slash commands, and replacing the chat on the client.
 - [Inventory](/guides/players/inventory/) — the server-owned inventory, atomic changes, stack sizes, mount holders, saving inventories, items the game hands out, using tools, and gear capacity and stats.
-- [Appearance](/guides/players/appearance/) — saving and restoring looks, the character creator, clothes and cosmetics, house, size, disguises, animal forms and flying them, a shoulder animal, props, facial expressions, skin effects and wand glow, and player collision.
+- [Appearance](/guides/players/appearance/) — saving and restoring looks, the character creator, clothes and cosmetics, house, size, disguises, animal forms and flying them, a shoulder animal, props, facial expressions, skin effects, material parameters such as glowing eyes, wand glow and blink smoke, and player collision.
 - [Activities](/guides/players/activities/) — the game's own animated activities, from flying a Magic Kite Battle kite to opening a Howler, from the server or a client script.
 - [Progression](/guides/players/progression/) — levels and experience, which spells players can cast, talents, and every talent in the game.
 - [Game progress](/guides/players/game-progress/) — the puzzles, story beats, Merlin trial beacons, map discovery and Floo flames a player's game keeps, read and given back by the server.
@@ -61,7 +61,7 @@ Use the navigation to browse the globals available to the selected environment. 
 
 - [Encounter policy](/guides/encounters/encounter-policy/) — whether Overland's camps and roaming encounters are off or run by the server.
 - [Camps](/guides/encounters/camps/) — server-run enemy camps, how they come back, and when they are cleared.
-- [World events](/guides/encounters/world-events/) — the roaming encounters, their cooldowns, and starting or resetting one yourself.
+- [World events](/guides/encounters/world-events/) — the roaming encounters, their cooldowns, starting or resetting one yourself, and the giant squid.
 - [Zones](/guides/encounters/zones/) — areas the server watches for players and other entities coming and going, and hazards that hurt, fog and tint the players inside.
 
 **PvP:**
@@ -74,7 +74,7 @@ Use the navigation to browse the globals available to the selected environment. 
 
 - [Time and weather](/guides/world/time-and-weather/) — the shared clock, calendar, season and weather, holiday decor, the Headmaster's office, the Great Hall's meals and banners, and one client's own sky.
 - [Crowds](/guides/world/crowds/) — bringing back the game's own students, townsfolk and shopkeepers on a client, keeping chosen NPCs out, and thinning the crowd by area.
-- [Objects and effects](/guides/world/objects-and-effects/) — placing, moving and animating props from the game's meshes and Blueprints, their sounds, objects riding each other, visual effects that can follow an entity, and material parameter collections.
+- [Objects and effects](/guides/world/objects-and-effects/) — placing, moving and animating props from the game's meshes and Blueprints, their sounds, objects riding each other, pictures and web pages shown on them, visual effects that can follow an entity, and material parameter collections.
 - [Text labels](/guides/world/text-labels/) — text the server floats over a place or an entity for every nearby player: its look, markup, attaching it, and who sees it.
 - [Lights](/guides/world/lights/) — point and spot lights placed by the server, from the game's own fixtures, aimed or riding an entity, their shadows and cost, lifetime and world.
 - [Physics objects](/guides/world/physics-objects/) — objects that fall, roll and fly, pushing and throwing them, and letting players carry them.
@@ -97,7 +97,7 @@ Use the navigation to browse the globals available to the selected environment. 
 
 **User interface:**
 
-- [Web views](/guides/user-interface/web-views/) — HTML interfaces in the game, and messages between the page and your scripts.
+- [Web views](/guides/user-interface/web-views/) — HTML interfaces in the game, messages between the page and your scripts, and the player's microphone and camera.
 - [Avatar preview](/guides/user-interface/avatar-preview/) — the player's own live figure framed in a web page, for gear panes and wardrobes, on a backdrop that can match the page.
 - [HUD, prompts and nametags](/guides/user-interface/hud-and-nametags/) — hiding the game's HUD, the player's own HUD settings, interaction prompts, and what players' nametags show.
 - [Map markers](/guides/user-interface/map-markers/) — markers, search circles and routes on the map, the player's own waypoint, player blips, the game's own map icons, the minimap, and top-down captures for a map of your own.
@@ -107,14 +107,14 @@ Use the navigation to browse the globals available to the selected environment. 
 
 **Camera and sound:**
 
-- [Camera](/guides/camera-and-sound/camera/) — taking over the view with shots, paths and orbits, mouse look, fades and handing it back, world points on the screen, and the game's own camera: its distance, field of view, view distance, first person and broom free look.
+- [Camera](/guides/camera-and-sound/camera/) — taking over the view with shots, paths and orbits, mouse look, fades and handing it back, world points on the screen, screenshots, and the game's own camera: its distance, field of view, view distance, first person and broom free look.
 - [Post-processing](/guides/camera-and-sound/post-processing/) — grading a player's view with photo-mode presets, settings and full-screen materials, faded in and out.
 - [Audio](/guides/camera-and-sound/audio/) — the game's sounds from the server or a client, on places, players and world objects, soundbanks, music, and muting the game's own dialogue and sound events.
 - [Voice chat](/guides/camera-and-sound/voice-chat/) — who hears whom, voice ranges and tiers, muting, each player's voice settings, and spoken incantations.
 
 **Mounts and races:**
 
-- [Brooms and mounts](/guides/mounts-and-races/brooms-and-mounts/) — giving players brooms and creatures, mounting and dismounting, broom speed and flight overrides, aiming from a broom, riding a world object, and keeping riders out.
+- [Brooms and mounts](/guides/mounts-and-races/brooms-and-mounts/) — giving players brooms and creatures, mounting and dismounting, broom speed and flight overrides, keeping a rider on the broom, aiming from a broom, riding a world object, and keeping riders out.
 - [Races](/guides/mounts-and-races/races/) — the game's broom races on tracks of your own, each racer's rings and finish, for several players, timed by the server.
 
 **Quidditch:**
@@ -124,7 +124,7 @@ Use the navigation to browse the globals available to the selected environment. 
 **Running a server:**
 
 - [Hosting a server](/guides/hosting-a-server/run-a-server/) — installing on Windows or Linux, Foundations, ports, the masterlist, and updates.
-- [Server configuration](/guides/hosting-a-server/configuration/) — every `server.json` key, command-line flags, passwords, required mods and reading a player's mods, respawning, downloads from a CDN, and the information API.
+- [Server configuration](/guides/hosting-a-server/configuration/) — every `server.json` key, command-line flags, passwords, required mods and reading a player's mods, respawning, downloads from a CDN or cache, telemetry, and the information API.
 - [Docker and game panels](/guides/hosting-a-server/docker/) — the public server image, Compose, and the Pterodactyl and Pelican egg.
 - [Player guide](/guides/hosting-a-server/player-guide/) — the page to send your players: installing the client, joining, ArcaneMP's settings in the game, updates and bug reports.
 

@@ -183,6 +183,12 @@ A cosmetic stays through respawns, travel, area changes and changes of look or g
 
 `setCosmetic` throws when the slot or the cosmetic is malformed, for a ninth slot, and for a player who is not connected.
 
+## The default outfit
+
+A player whose Outfit slot is empty wears the game's nightwear. `player.setDefaultOutfitVisible(false)` stops drawing it, with its underwear, socks and slippers, on every client, so the meshes of a [cosmetic](#cosmetics) can take its place. `player.isDefaultOutfitVisible()` reads it back.
+
+The game has no bare body underneath, so whatever your meshes leave uncovered is not drawn at all. An outfit the player wears is never hidden, and a [disguise](#disguises) is drawn whole.
+
 ## House and gender
 
 `player.house` reads or sets the player's house: `"Gryffindor"`, `"Hufflepuff"`, `"Ravenclaw"`, `"Slytherin"` or `"Unaffiliated"`, the default. Setting it changes their robes and crest.
@@ -463,9 +469,9 @@ if (wand) console.log(`wand at ${Math.round(wand.x)}, ${Math.round(wand.y)}, ${M
 
 The server has no bone lookup. To keep something on a bone from the server, a [text label](/guides/world/text-labels/#following-an-entity) can follow one by name with `attachBone`.
 
-## Faces, skin and wand glow
+## Faces, skin, materials and wand glow
 
-The server can hold three more things on a player's body, on every client including their own, and show them to players who arrive later too. Each lasts until you change or clear it, or the player disconnects.
+The server can hold four more things on a player's body, on every client including their own, and show them to players who arrive later too. Each lasts until you change or clear it, or the player disconnects.
 
 ### Facial expressions
 
@@ -501,6 +507,38 @@ To let a player try effects before the server holds one, `LocalPlayer.showSkinFx
 Events.on("skins:preview", (data) => LocalPlayer.showSkinFxOn(data.playerId, data.name, data.on));
 ```
 
+### Material parameters
+
+`player.setMaterialParam(piece, name, value)` changes one parameter of the player's own materials, such as the glow of their eyes:
+
+```js
+// server/main.js
+function giveGlowingEyes(player) {
+  player.setMaterialParam("Head", "Glow Color A", "#ff2000");
+  player.setMaterialParam("Head", "Glow Color B", "#ff2000");
+  player.setMaterialParam("Head", "Glow Strength", 5);
+}
+```
+
+`piece` is the part of the body, by the game's slot type: `"Head"`, which includes the eyes, `"Hair"`, `"Beard"`, `"Upper"`, `"Lower"`, `"Shoes"` and so on. `name` is the parameter's name in that part's materials. `value` depends on the kind of parameter:
+
+| Parameter | Value |
+| --- | --- |
+| Number | A number |
+| Colour | `"#rrggbb"`, or linear `{ r, g, b }` |
+| Texture | A texture's asset path, or `{ image: "eyes/cat.png" }` for a picture among your resource's client `files` |
+
+```js
+// server/main.js
+function giveCatEyes(player) {
+  player.setMaterialParam("Head", "Iris Diffuse", { image: "eyes/cat.png" });
+}
+```
+
+`null` puts the material's own value back, `player.clearMaterialParams()` does so for all of them, and `player.getMaterialParams()` lists what is held. A player holds up to 32 at once, and a further one throws a `RangeError`.
+
+They stay through respawns, travel and changes of look or gear. A part the player does not wear, or a name its materials lack, shows nothing until they wear one that has it. None shows while the player wears a [disguise](#disguises).
+
 ### Wand glow
 
 `player.setWandGlow(color)` tints the glow the player's wand shows when they cast, with each channel from 0 to 1. The tint is a hue: each spell keeps its own brightness, so `{ r: 1, g: 0, b: 0 }` is that spell's glow in red, and black puts the glow out. Only the wand's glow changes, while a spell's bolt, trail and impact keep their own colours. `player.setWandGlow(null)` gives each spell its own colour back, and `player.getWandGlow()` reads the tint as it was stored, at 8 bits a channel, or `null`.
@@ -516,6 +554,12 @@ const HOUSE_GLOW = {
 
 Events.on("loadingFinished", (player) => player.setWandGlow(HOUSE_GLOW[player.house] ?? null));
 ```
+
+## Blink smoke
+
+`player.setBlinkSmokeVisible(false)` stops the game drawing its smoke when the player blinks, which is the Swift talent's held dodge. The blink keeps its distance, speed, animation and sound, so you can put an [effect](/guides/world/objects-and-effects/#effects) of your own in the smoke's place. `player.isBlinkSmokeVisible()` reads it back.
+
+Set it ahead of time, such as when the player picks a class. When [`localDodged`](/guides/players/walking-players/#following-the-local-players-movement) fires, the smoke is already out. The game draws this smoke only on the blinking player's own screen, so other players see nothing unless your effect shows them something.
 
 ## Hiding your own body
 
@@ -540,7 +584,7 @@ It only stops players walking into each other. NPCs, beasts, spells and the worl
 
 ## What a visit keeps
 
-House, size, disguise, animal form, props, cosmetics, a shoulder animal, a held expression, skin effect or wand glow, and whether a player collides last for the visit and are gone when the player reconnects, like the look itself. Save what should last and set it again on `loadingFinished`.
+House, size, disguise, animal form, props, cosmetics, a shoulder animal, a held expression, skin effect, material parameter or wand glow, whether the default outfit and blink smoke show, and whether a player collides last for the visit and are gone when the player reconnects, like the look itself. Save what should last and set it again on `loadingFinished`.
 
 ## Where to go next
 

@@ -127,6 +127,22 @@ const before = Game.getConsoleVariable("r.MotionBlurQuality");
 if (Game.setConsoleVariable("r.MotionBlurQuality", 0)) console.log(`motion blur off, was ${before}`);
 ```
 
+## Measuring the frame rate
+
+`Frames.getStats()` tells a client script how well the game ran over the last 5 seconds: `fps` is the average frame rate, `longestMs` the longest frame in milliseconds, and `slowFrames` how many frames took longer than 50 ms. Use it to find the places, crowds or objects that slow players down:
+
+```js
+// client/main.js
+setInterval(() => {
+  const { fps, longestMs, slowFrames } = Frames.getStats();
+  const pos = LocalPlayer.getPosition();
+  if (!pos || fps === 0 || slowFrames < 5) return;
+  console.log(`${Math.round(fps)} fps, longest ${Math.round(longestMs)} ms at ${Math.round(pos.x)}, ${Math.round(pos.y)}`);
+}, 5000);
+```
+
+All three read 0 until the first frame of the session. A loading screen can count as one long frame.
+
 ## Keeping values on the player's PC
 
 A client script can keep strings on the player's PC between sessions. `Game.setStored(key, value)` keeps a value, `Game.getStored(key)` reads it back, from an earlier session too, or returns `null`, `Game.removeStored(key)` drops one and returns `false` when there was none, and `Game.storedKeys()` lists your keys.

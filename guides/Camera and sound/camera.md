@@ -203,6 +203,39 @@ setInterval(() => {
 
 `Camera.screenToRay(x, y)` goes the other way: it takes a point of the view in the same fractions and returns the world ray through it, as an `origin` just in front of the camera and a unit `dir`, or `null` when there is no view. `Camera.screenToRay(0.5, 0.5)` is the ray through the centre of the view, ready for a [line trace](/guides/world/line-traces/).
 
+## Screenshots
+
+`Camera.takeScreenshot(options)` takes a picture of what the player sees in the world, without the HUD, menus, chat or web pages. `width` is its width in pixels, from 64 to 3840 and 1280 by default. The height follows the shape of the screen, and the picture is never larger than the screen.
+
+The picture is ready when `screenshotTaken` fires, and `Camera.lastScreenshot()` then returns it as a JPEG `data:` URI, for a page's `<img>` or an event to the server:
+
+```js
+// client/main.js
+Key.bind("f6", () => {
+  if (!Camera.takeScreenshot({ width: 960 })) Game.notify("A picture is already being taken.");
+});
+
+Events.on("screenshotTaken", (shot) => {
+  if (shot.resource !== "journal") return; // another resource's picture
+  if (!shot.ok) return console.warn(`no picture: ${shot.error}`);
+  if (shot.bytes > 780000) return; // too large for one event
+  Events.emitServer("journal:add", JSON.stringify({ image: Camera.lastScreenshot() }));
+});
+```
+
+| Field | Meaning |
+| --- | --- |
+| `resource` | The resource that asked. Every resource receives the event, so check that the picture is yours |
+| `ok`, `error` | Whether there is a picture, and why not |
+| `width`, `height` | Its size in pixels |
+| `bytes` | The size of the JPEG |
+
+One picture is taken at a time across all resources, and `takeScreenshot` returns `false` until the last one has finished, or where the player's version of the game cannot take one. Read the picture in the `screenshotTaken` handler: the next one replaces it, and leaving the server clears it. Nothing is written to the player's disk.
+
+An event to the server carries at most 1 MiB, which is a JPEG of about 780 KB, and `emitServer` throws past that. Ask for a smaller `width` if yours are too large. The server should treat the picture as it does [anything a client sends](/guides/core-concepts/authority/).
+
+Taking a picture makes one frame take longer, so take one when the player asks for it and not on a timer. It fails over a loading screen. With the Field Guide open it shows the guide's book, which the game draws in the world.
+
 ## The game's own camera
 
 These calls change the game's own camera, not your custom one. Like the custom camera, they belong to the client rather than to your resource, so what you set stays when your resource stops: set it back yourself as it stops. The distance scale also lasts through respawns and travel.

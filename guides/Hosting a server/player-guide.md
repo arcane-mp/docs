@@ -48,9 +48,18 @@ If a required mod cannot be installed, you are turned away before the world load
 
 ## Settings in the game
 
-ArcaneMP's own settings are in the game's Settings, under the ArcaneMP category: voice chat, the microphone, crowds, logs and the version. In the pause menu, Server takes the place of Save/Load and Exit, with Favorite this server, Disconnect and Quit game.
+ArcaneMP's own settings are in the game's Settings, under the ArcaneMP category: voice chat, the microphone, crowds, what servers' pages may use, logs and the version. In the pause menu, Server takes the place of Save/Load and Exit, with Favorite this server, Disconnect and Quit game.
 
 Keys a server adds are on the game's Controls page, where you rebind them like the game's own keys. Your choices are saved for each server. F9 opens the ArcaneMP menu only on servers that turn it on.
+
+### Microphone and camera
+
+A server's pages can ask to use your microphone or camera, for example to record a message. The game always asks you first, and names the part of the server that wants it:
+
+- **Allow** and **Never allow** are remembered for that part of that server.
+- **Not now** refuses until you leave the server.
+
+A "Recording..." sign shows for as long as either one is on. While you are on a server, **Reset this server's permissions** under the ArcaneMP category of the game's Settings clears all your answers there, and its pages have to ask again. To change a single answer, open the settings in ArcaneMP's main menu and go to **Permissions**, where you can switch each one on or off, or choose **Forget** to be asked again. These answers do not affect voice chat, which has its own settings.
 
 ## Updates
 
@@ -71,6 +80,15 @@ Do not mix files from different releases. If an update stays broken, download th
 | You are turned away as soon as you connect | Restart the launcher so it can update. If you are already up to date, the server may still be on another release. |
 | Loading stops after the download | Restart once. If it happens again, report it with your client log and the server's name. Do not copy resource folders into the client. |
 | A required mod fails | See [Rejected joins](/guides/hosting-a-server/configuration/#rejected-joins). Antivirus folder protection and OneDrive are the usual causes. |
+
+### Graphics trouble
+
+ArcaneMP draws servers' pages and menus on your graphics card, and uses the processor instead when:
+
+- You have an AMD card with a driver older than Adrenalin 26.1.1, which can fill the video memory until the game closes. On an RX 5000 or newer card, updating the driver fixes this. The RX 400, RX 500 and Vega cards have no fixed driver that we know of, so they stay on the processor.
+- Two sessions in a row ended in a graphics card crash. ArcaneMP tries the graphics card again after an update of the mod or the driver, or if the crashes go on.
+
+You can also decide yourself, by putting an empty file with no extension next to `ArcaneMPClient.dll`: `web_cpu` to always use the processor, or `web_gpu` to always use the graphics card. Restart the game afterwards. `logs/ArcaneMP.log` says at every start which one is used and why.
 
 ## Report a bug
 

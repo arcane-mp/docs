@@ -266,7 +266,7 @@ These events are delivered only inside the client runtime. Receiving a native cl
 | `chatMessage` | `({ author, text, color })` | A chat message arrives from the server |
 | `chatSend` | `(text)` | The local player submits text through the chat overlay |
 | `localSpellCast` | `(spellPath)` | The local player casts a spell; the path identifies its spell record, or is the id of a [server-defined spell](/guides/players/custom-spells/#casting) |
-| `playerRegionChanged` | `(region)` | The local player enters a named region |
+| `playerRegionChanged` | `(region, name)` | The local player enters a named region. `region` is the game's id for it, the same in every language; `name` is what the game calls it in the player's language, or `null` when it has no name to show |
 | `creatorChanged` | `(state)` | A creator session's selections change |
 | `abilityStatus` | `(handle)` | An ability the local player plays starts or settles |
 | `spellAssignment` | `({ source, loadout, slot })` | A spell is assigned to a slot, from the game's menu or a script |
@@ -279,6 +279,7 @@ These events are delivered only inside the client runtime. Receiving a native cl
 | `minimapChanged` | `(state, previous)` | The [minimap](/guides/user-interface/map-markers/#the-minimap) switches map, floor or tile |
 | `waypointChanged` | `(waypoint, previous)` | The local player places, moves or removes their [map waypoint](/guides/user-interface/map-markers/#the-players-waypoint); a removal reports `null` |
 | `mapCaptured` | `(result)` | A [map picture](/guides/user-interface/map-markers/#pictures-of-the-map) finishes, written or failed |
+| `screenshotTaken` | `(screenshot)` | A [screenshot](/guides/camera-and-sound/camera/#screenshots) finishes, with a picture or without. Every resource receives it; `screenshot.resource` names the one that asked |
 | `fieldGuideClosed` | `()` | The game's Field Guide closes, however it was opened. See [Opening a page for the player](/guides/user-interface/keys-and-menus/#opening-a-page-for-the-player) |
 | `keybindPressed` | `(id)` | The player presses the key of a [keybind](/guides/user-interface/keys-and-menus/#keybinds-players-can-change) this resource defined; only that resource receives it |
 | `keybindReleased` | `(id)` | The player lets go of that key |

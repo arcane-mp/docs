@@ -87,6 +87,34 @@ function highlight(object, on) {
 
 `object.getMaterialParams()` lists the parameters set, each with its `slot`, `name` and `value`, colours as linear `{ r, g, b, a }`, and `object.clearMaterialParams()` drops them all.
 
+### Pictures and pages on objects
+
+A billboard puts a picture or a live web page on an entity, in place of one texture of its material: a poster, a shop sign or a scoreboard. Client scripts create them with `Billboards`, and each one shows only on that player's game, so create it on every client that should see it:
+
+```js
+// client/main.js
+// The server sends the sign's id, which it reads as object.id.
+Events.on("scoreboard:show", (data) => {
+  Billboards.create("scoreboard", {
+    entity: data.signId,
+    parameter: "Diffuse Map",
+    web: { url: "fw://resources/quidditch/ui/scoreboard.html", width: 1024, height: 512 },
+  });
+});
+```
+
+| Option | Meaning |
+| --- | --- |
+| `entity` | The network id of the object, player, NPC, beast or character that shows it |
+| `parameter` | The texture parameter it replaces, such as `"Diffuse Map"` on a sign or `"Diffuse"` on a painting |
+| `slot` | The material slot, 0 by default |
+| `image` | A PNG, JPEG or BMP among your resource's client `files` |
+| `web` | A page instead of an image: its `url`, with a `width` and `height` from 16 to 4096 pixels, 1024 by 512 by default |
+
+`Billboards.update(key, changes)` changes some of these, and `Billboards.destroy(key)` puts the material back. Your billboards go when your resource stops.
+
+A page on a billboard takes no input. It stops drawing while none of its billboards is on screen, and billboards of your resource with the same address and size share one page. A player's game opens at most 32 of these pages, and 16,777,216 pixels of them in total, the size of one 4096 by 4096 page. A billboard past that keeps its own material until there is room.
+
 ### Timed objects
 
 `ttl` has the server destroy the object after that many seconds, up to 3600, as it does an effect. `shrinkOut` shrinks it away over its last seconds, and can be no longer than the `ttl`. `startFx` is an effect each player's game plays where the object appears, for players who receive it within half a second of its creation. `endFx` is one played where each player's copy is when the time runs out; destroying the object before then plays none.

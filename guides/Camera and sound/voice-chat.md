@@ -116,21 +116,43 @@ Players find their voice chat and microphone settings in the game's Settings, un
 | --- | --- |
 | `Voice.setEnabled(enabled)` | Turns voice chat on or off for this player |
 | `Voice.setVolume(volume)` | Sets how loud others are, where 1 is normal and 4 the most |
+| `Voice.setPlayerVolume(player, volume)` | Sets how loud [one other player](#one-players-volume) is, from 0 for silent to 4, where 1 is normal |
 | `Voice.setHearingRange(range)` | Narrows how far this player hears; it cannot widen the server's ranges |
 | `Voice.setPushToTalkKey(key)` | Changes push-to-talk, using the [key names](/guides/user-interface/keys-and-menus/#binding-keys) `Key.bind` takes |
 | `Voice.setPushToTalkReleaseDelay(ms)` | Keeps sending for up to 2000 ms after the key is released, 100 by default |
 | `Voice.setTransmitMode(mode)` | `"pushToTalk"`, or `"voiceActivity"` to send whenever the microphone is loud enough |
 | `Voice.setActivationThreshold(level)` | How loud, from 0 to 1, voice activation needs; `Voice.getInputLevel()` reads the microphone for a level meter |
 | `Voice.setNoiseSuppression(enabled)` | Filters steady background noise |
+| `Voice.setAutomaticGain(enabled)` | Brings the microphone to a [common level](#microphone-level); on by default |
 | `Voice.setInputDevice(name)` | Picks a microphone from `Voice.getInputDevices()`, or the default for an empty name |
 
-Each has a getter: `Voice.isEnabled()`, `getVolume()`, `getHearingRange()`, which reads 0 while the server's ranges apply unreduced, `getPushToTalkKey()`, `getPushToTalkReleaseDelay()`, `getTransmitMode()`, `getActivationThreshold()`, `isNoiseSuppressionEnabled()` and `getInputDevice()`. `Voice.getRange()` reads the server's normal range and `Voice.getTier()` the player's tier, and `Voice.hasMicrophone()` tells you whether the player has a microphone working. `voiceStart` and `voiceStop` fire on the client as the player starts and stops talking, and `Voice.isTalking()` reads it.
+Each has a getter: `Voice.isEnabled()`, `getVolume()`, `getHearingRange()`, which reads 0 while the server's ranges apply unreduced, `getPushToTalkKey()`, `getPushToTalkReleaseDelay()`, `getTransmitMode()`, `getActivationThreshold()`, `isNoiseSuppressionEnabled()`, `isAutomaticGainEnabled()`, `getPlayerVolume(player)` and `getInputDevice()`. `Voice.getRange()` reads the server's normal range and `Voice.getTier()` the player's tier, and `Voice.hasMicrophone()` tells you whether the player has a microphone working. `voiceStart` and `voiceStop` fire on the client as the player starts and stops talking, and `Voice.isTalking()` reads it.
 
 Push-to-talk sends nothing while the chat is open, a [web view](/guides/user-interface/web-views/#focus-and-input) has focus, the controls are locked or the game is in the background. Voice activation keeps sending through all of them.
 
-Nothing here is saved: the settings last until the game closes, and follow the player to other servers they join meanwhile. A resource with a voice settings panel saves the player's choices itself and applies them again when they join.
+Nothing here is saved: the settings last until the game closes, and follow the player to other servers they join meanwhile. A volume set for one player is the exception: it ends when either of them disconnects. A resource with a voice settings panel saves the player's choices itself and applies them again when they join.
 
 Voice chat plays outside the game's sound engine, so the game's volume settings and the `Audio` calls do not change it.
+
+### Microphone level
+
+Automatic gain brings each player's microphone to about the same level before it is sent, so quiet players can be heard and loud ones do not drown them out. It follows how loud someone speaks over a few seconds, so a shout is still louder than a whisper. A very quiet microphone takes several seconds of speech to reach its level each time the game starts or the microphone changes.
+
+Voice activation and `Voice.getInputLevel()` still go by the microphone as it is, before the change. With noise suppression off, turning up a quiet microphone also turns up its background noise.
+
+### One player's volume
+
+`Voice.setPlayerVolume(player, volume)` changes how loud the local player hears one other player, on top of `Voice.setVolume` and the distance. Nobody else hears a difference. `player` is a player or their network id, and the id also works for someone too far away to be loaded.
+
+```js
+// client/main.js
+// The server sends the other player's id, which it reads as player.id.
+Events.on("voice:quieter", (data) => {
+  Voice.setPlayerVolume(data.playerId, Voice.getPlayerVolume(data.playerId) / 2);
+});
+```
+
+In a large crowd, the server can send farther players as one mix. Someone heard only in that mix keeps their normal volume, even when you set theirs to 0. To silence a player everywhere, mute them on the server.
 
 ## Spoken incantations
 
